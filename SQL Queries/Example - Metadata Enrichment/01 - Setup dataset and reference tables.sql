@@ -36,8 +36,8 @@
 
    CAVEATS (ALL FILES) - review before relying on results
      [C1] Ownership source column names are ASSUMED
-          The commented example in file 02 assumes column names for mapping.sbo_finops_mapping and
-          mapping.service_cat_v. Confirm the real schemas (and the join key between them) before
+          The commented example in file 02 assumes column names for an ownership source table and a
+          service catalog table. Confirm the real schemas (and the join key between them) before
           pointing vw_owner_mapping_adapter at those tables.
      [C2] Starter unit conversions are rule-based guesses
           File 06 infers calculated_unit from SKU description and pricing unit with
@@ -50,12 +50,12 @@
           can overshoot badly (a +/-25%/month cap produced 55x growth over 18 months in testing).
           Tune v_growth_months, v_growth_cap (default +/-5%/month), and v_horizon_months to your
           history, or replace the file with your Prophet/ML output written to forecast_fact.
-     [C4] Net cost here differs from the CCM reporting view
+     [C4] Net cost must stay aligned with the CCM reporting view
           These files define net cost as cost + ALL credits (CUD, SUD, discounts, promotions,
-          etc.). The toolkit's vw_gcp_billing_export_daily_summary.total_net_cost currently
-          excludes resource-based CUD credits and adds promotions back, so totals will not match
-          CCM dashboards until the two definitions are aligned. Forecasts written to forecast_fact
-          must use the same definition for lock deltas to be meaningful.
+          etc.), the same definition as total_net_cost in the toolkit's
+          vw_gcp_billing_export_daily_summary (which also excludes Invoice rows such as tax). If you
+          change one definition, change the other. Forecasts written to forecast_fact must use the
+          same definition for lock deltas to be meaningful.
      [C5] Materialized view conversion is validated in a sandbox only
           Converting vw_monthly_project_sku_cost to a materialized view worked as written in a test
           project. Validate in your project (partition-filter requirements on the CCM daily
@@ -103,7 +103,7 @@ CREATE TABLE IF NOT EXISTS `{{PROJECT_ID}}.{{ENRICHMENT_DATASET}}.owner_mapping`
   finance_unit              STRING,
   effective_start_date      DATE            OPTIONS (description = 'Inclusive; NULL = since the beginning'),
   effective_end_date        DATE            OPTIONS (description = 'Exclusive; NULL = still active'),
-  source_system             STRING          OPTIONS (description = 'e.g. sbo_finops_mapping, service_cat_v, manual'),
+  source_system             STRING          OPTIONS (description = 'e.g. ownership_source, service_catalog, manual'),
   updated_at                TIMESTAMP
 )
 OPTIONS (description = 'Ownership hierarchy used to attribute CCM costs to owners/teams');
@@ -146,7 +146,7 @@ OPTIONS (description = 'Effective-dated unit prices used to compute cost at unit
 -- Forecasts in LONG, versioned form. One row per snapshot x version x target month x key.
 -- Replaces wide, month-named columns (sep26_*, oct26_*, nov26..mar28_*) whose names change
 -- every month. "Locking" a forecast = writing rows with is_locked = TRUE for that snapshot.
--- [REVIEW REQUIRED - C4] Net cost here differs from the CCM reporting view.
+-- [REVIEW REQUIRED - C4] Net cost must match the CCM reporting view's definition.
 --   cost_forecast must use the same net cost definition as vw_monthly_project_sku_cost.
 --   See the caveat list at the top of this file and in README.md.
 CREATE TABLE IF NOT EXISTS `{{PROJECT_ID}}.{{ENRICHMENT_DATASET}}.forecast_fact` (

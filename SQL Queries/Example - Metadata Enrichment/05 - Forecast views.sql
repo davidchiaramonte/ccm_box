@@ -40,19 +40,19 @@
           can overshoot badly (a +/-25%/month cap produced 55x growth over 18 months in testing).
           Tune v_growth_months, v_growth_cap (default +/-5%/month), and v_horizon_months to your
           history, or replace the file with your Prophet/ML output written to forecast_fact.
-     [C4] Net cost here differs from the CCM reporting view
+     [C4] Net cost must stay aligned with the CCM reporting view
           These files define net cost as cost + ALL credits (CUD, SUD, discounts, promotions,
-          etc.). The toolkit's vw_gcp_billing_export_daily_summary.total_net_cost currently
-          excludes resource-based CUD credits and adds promotions back, so totals will not match
-          CCM dashboards until the two definitions are aligned. Forecasts written to forecast_fact
-          must use the same definition for lock deltas to be meaningful.
+          etc.), the same definition as total_net_cost in the toolkit's
+          vw_gcp_billing_export_daily_summary (which also excludes Invoice rows such as tax). If you
+          change one definition, change the other. Forecasts written to forecast_fact must use the
+          same definition for lock deltas to be meaningful.
      Sections that need review are marked inline with [REVIEW REQUIRED - Cn].
    ===================================================================================== */
 
 -- =====================================================================================
 -- SECTION 5b: Forecast vs. actual (latest and locked forecasts, lock delta, MTD linear)
 -- =====================================================================================
--- [REVIEW REQUIRED - C4] Net cost here differs from the CCM reporting view.
+-- [REVIEW REQUIRED - C4] Net cost must match the CCM reporting view's definition.
 --   lock_delta compares actual net cost (cost + all credits) with locked cost_forecast; both must use
 --   the same definition.
 --   See the caveat list at the top of this file and in README.md.

@@ -41,12 +41,12 @@
           finance's definitions (e.g. how compute/CBT hours become cores/nodes) and add conversions
           for SKUs it does not cover (networking, operations, licenses, etc.). Check 08-7c lists
           the top uncovered SKUs.
-     [C4] Net cost here differs from the CCM reporting view
+     [C4] Net cost must stay aligned with the CCM reporting view
           These files define net cost as cost + ALL credits (CUD, SUD, discounts, promotions,
-          etc.). The toolkit's vw_gcp_billing_export_daily_summary.total_net_cost currently
-          excludes resource-based CUD credits and adds promotions back, so totals will not match
-          CCM dashboards until the two definitions are aligned. Forecasts written to forecast_fact
-          must use the same definition for lock deltas to be meaningful.
+          etc.), the same definition as total_net_cost in the toolkit's
+          vw_gcp_billing_export_daily_summary (which also excludes Invoice rows such as tax). If you
+          change one definition, change the other. Forecasts written to forecast_fact must use the
+          same definition for lock deltas to be meaningful.
      [C6] Ownership matching rules are assumptions
           The enriched view picks the most specific mapping row (project+sku+region > project+sku >
           project+region > project) with inclusive start / exclusive end dates. Confirm this

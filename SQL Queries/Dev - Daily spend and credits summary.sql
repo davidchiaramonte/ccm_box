@@ -61,7 +61,7 @@ SELECT
   usage_start_date,
   -- Format all numeric columns using the corrected FORMAT specifier
   CONCAT('$ ', FORMAT("%'.2f", total_cost)) AS total_cost,
-  CONCAT('$ ', FORMAT("%'.2f", total_cost+total_fcud_legacy)) AS total_net_cost,
+  CONCAT('$ ', FORMAT("%'.2f", total_cost+total_credits)) AS total_net_cost,  -- same definition as vw_gcp_billing_export_daily_summary
   CONCAT('$ ', FORMAT("%'.2f", total_promotion)) AS total_promotion,
   CONCAT('$ ', FORMAT("%'.2f", total_credits)) AS total_credits,
   CONCAT('$ ', FORMAT("%'.2f", add_all_credit_types)) AS add_all_credit_types,

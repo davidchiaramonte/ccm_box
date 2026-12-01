@@ -20,7 +20,7 @@
    -------------------------------------------------------------------------------------
    Purpose
    Creates vw_owner_mapping_adapter, the ONLY place that needs editing when the real ownership tables
-   (mapping.sbo_finops_mapping / mapping.service_cat_v) land in BigQuery. Output column names must not change.
+   (for example an ownership source table and a service catalog) land in BigQuery. Output column names must not change.
 
    Run order / prerequisites
      File 01.
@@ -36,8 +36,8 @@
 
    CAVEATS THAT APPLY TO THIS FILE - review before relying on results
      [C1] Ownership source column names are ASSUMED
-          The commented example in file 02 assumes column names for mapping.sbo_finops_mapping and
-          mapping.service_cat_v. Confirm the real schemas (and the join key between them) before
+          The commented example in file 02 assumes column names for an ownership source table and a
+          service catalog table. Confirm the real schemas (and the join key between them) before
           pointing vw_owner_mapping_adapter at those tables.
      [C6] Ownership matching rules are assumptions
           The enriched view picks the most specific mapping row (project+sku+region > project+sku >
@@ -50,7 +50,7 @@
 
 -- =====================================================================================
 -- SECTION 3: Adapter view for the ownership source
--- When mapping.sbo_finops_mapping / mapping.service_cat_v land in BigQuery, replace the
+-- When your ownership source tables land in BigQuery, replace the
 -- FROM clause below (keep the output column names) and nothing downstream changes.
 -- =====================================================================================
 -- [REVIEW REQUIRED - C6] Ownership matching rules are assumptions.
@@ -84,6 +84,6 @@ SELECT
   s.finance_unit,
   CAST(NULL AS DATE)          AS effective_start_date,
   CAST(NULL AS DATE)          AS effective_end_date
-FROM `<project>.mapping.sbo_finops_mapping` AS s
-LEFT JOIN `<project>.mapping.service_cat_v` AS c USING (gcp_project_id);
+FROM `<project>.<dataset>.<ownership_source_table>` AS s
+LEFT JOIN `<project>.<dataset>.<service_catalog_table>` AS c USING (gcp_project_id);
 */

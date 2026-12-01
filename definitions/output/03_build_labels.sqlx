@@ -85,8 +85,9 @@ pre_operations {
     (SELECT
         pk,
         usage_start_date,
+        -- Example keys only: replace / extend with your organization's keys. To find the keys in use
+        -- (and their cost), run 'SQL Queries/Dev - Find labels in use.sql'.
         (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='application-name') AS label_application_name,
-        (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='carts-ticket') AS label_carts_ticket,
         (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='creation-date') AS label_creation_date,
         (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='creator-name') AS label_creator_name,
         (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='environment-type') AS label_environment_type,
@@ -99,16 +100,7 @@ pre_operations {
         (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='data-classification') AS label_data_classification,
         (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='data-regulation') AS label_data_regulation,
         (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='organization-name') AS label_organization_name,
-        --- UDP Labels ---
-        (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='data-domain') AS label_data_domain,
-        (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='data-platform') AS label_data_platform,
-        (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='application-team') AS label_application_team,
-        (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='reporting-tool') AS label_reporting_tool,
-        (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='digital-data-product') AS label_digital_data_product,
-        (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='bq-pricing-model') AS label_bq_pricing_model,
-        (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='job-type') AS label_job_type,
-        (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='data-certification') AS label_data_certification,
-        --- K8 Labels --- 
+        --- GKE / Kubernetes labels (generic) --- 
         (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='goog-k8s-cluster-name') AS label_goog_k8s_cluster_name,
         (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='goog-k8s-cluster-location') AS label_goog_k8s_cluster_location,
         (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='goog-k8s-namespace') AS label_goog_k8s_namespace,
@@ -118,11 +110,8 @@ pre_operations {
         (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='k8s-workload-type') AS label_k8s_workload_type,
         (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='k8s-label/app') AS label_k8s_label_app,
         (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='k8s-namespace-labels/app.kubernetes.io/managed-by') AS label_k8s_namespace_managed_by,
-        (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='k8s-namespace-labels/departmentCode') AS label_k8s_namespace_department_code,
-        (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='k8s-namespace-labels/ecp.costco.com/tenant') AS label_k8s_namespace_ecp_costco_tenant,
         (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='k8s-namespace-labels/istio-injection') AS label_k8s_namespace_istio_injection,
-        (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='k8s-namespace-labels/kubernetes.io/metadata.name') AS label_k8s_namespace_metadata_name,
-        (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='k8s-namespace-labels/tenant') AS label_k8s_namespace_tenant
+        (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='k8s-namespace-labels/kubernetes.io/metadata.name') AS label_k8s_namespace_metadata_name
         
     FROM 
     ${ref(dataform.projectConfig.vars.daily_summary_table_name)} AS billing_export

@@ -36,12 +36,12 @@
      {{START_DATE}}           Earliest usage date to expose (YYYY-MM-DD), e.g. 2024-08-01
 
    CAVEATS THAT APPLY TO THIS FILE - review before relying on results
-     [C4] Net cost here differs from the CCM reporting view
+     [C4] Net cost must stay aligned with the CCM reporting view
           These files define net cost as cost + ALL credits (CUD, SUD, discounts, promotions,
-          etc.). The toolkit's vw_gcp_billing_export_daily_summary.total_net_cost currently
-          excludes resource-based CUD credits and adds promotions back, so totals will not match
-          CCM dashboards until the two definitions are aligned. Forecasts written to forecast_fact
-          must use the same definition for lock deltas to be meaningful.
+          etc.), the same definition as total_net_cost in the toolkit's
+          vw_gcp_billing_export_daily_summary (which also excludes Invoice rows such as tax). If you
+          change one definition, change the other. Forecasts written to forecast_fact must use the
+          same definition for lock deltas to be meaningful.
      [C5] Materialized view conversion is validated in a sandbox only
           Converting vw_monthly_project_sku_cost to a materialized view worked as written in a test
           project. Validate in your project (partition-filter requirements on the CCM daily
@@ -60,9 +60,9 @@
 -- natural MV candidate. To materialize, change CREATE OR REPLACE VIEW to
 -- CREATE MATERIALIZED VIEW (validate in your project first).
 -- =====================================================================================
--- [REVIEW REQUIRED - C4] Net cost here differs from the CCM reporting view.
---   net_cost below = cost + ALL credits; net_cost_excl_promotions is also provided. Align with the CCM
---   reporting view (definitions/output/03_reporting_view.sqlx) before comparing totals.
+-- [REVIEW REQUIRED - C4] Net cost must match the CCM reporting view's definition.
+--   net_cost below = cost + ALL credits, the same as total_net_cost in the CCM reporting view
+--   (definitions/output/03_reporting_view.sqlx); net_cost_excl_promotions is also provided.
 --   See the caveat list at the top of this file and in README.md.
 CREATE OR REPLACE VIEW `{{PROJECT_ID}}.{{ENRICHMENT_DATASET}}.vw_monthly_project_sku_cost`
 OPTIONS (description = 'Monthly CCM actuals at project x SKU x region grain')

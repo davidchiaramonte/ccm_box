@@ -92,7 +92,6 @@ pre_operations {
         (SELECT SPLIT(trim(tag_array),':::')[1] from UNNEST(SPLIT(billing_export.all_tags,',')) as tag_array where SPLIT(trim(tag_array),':::')[0] IN ('goog-dataflow-instance-type')) AS tag_dataflow_instance_type,
         (SELECT SPLIT(trim(tag_array),':::')[1] from UNNEST(SPLIT(billing_export.all_tags,',')) as tag_array where SPLIT(trim(tag_array),':::')[0] IN ('goog-k8s-namespace','k8s-namespace')) AS tag_k8s_namespace,
         (SELECT SPLIT(trim(tag_array),':::')[1] from UNNEST(SPLIT(billing_export.all_tags,',')) as tag_array where SPLIT(trim(tag_array),':::')[0] IN ('dataflow_job_name')) AS tag_dataflow_job_name,
-        (SELECT SPLIT(trim(tag_array),':::')[1] from UNNEST(SPLIT(billing_export.all_tags,',')) as tag_array where SPLIT(trim(tag_array),':::')[0] IN ('it_enable_auto_delete')) AS tag_enable_auto_delete,
         (SELECT SPLIT(trim(tag_array),':::')[1] from UNNEST(SPLIT(billing_export.all_tags,',')) as tag_array where SPLIT(trim(tag_array),':::')[0] IN ('goog-k8s-cluster-location')) AS tag_goog_k8s_cluster_location,
         (SELECT SPLIT(trim(tag_array),':::')[1] from UNNEST(SPLIT(billing_export.all_tags,',')) as tag_array where SPLIT(trim(tag_array),':::')[0] IN ('goog-gke-node')) AS tag_gke_node
     FROM 

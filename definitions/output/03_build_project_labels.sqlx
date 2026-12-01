@@ -85,8 +85,9 @@ pre_operations {
     (SELECT
         pk,
         usage_start_date,
+        -- Example keys only: replace / extend with your organization's keys. To find the keys in use
+        -- (and their cost), run 'SQL Queries/Dev - Find labels in use.sql'.
         (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_project_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='application-name') AS project_label_application_name,
-        (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_project_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='carts-ticket') AS project_label_carts_ticket,
         (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_project_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='creation-date') AS project_label_creation_date,
         (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_project_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='creator-name') AS project_label_creator_name,
         (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_project_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='environment-type') AS project_label_environment_type,

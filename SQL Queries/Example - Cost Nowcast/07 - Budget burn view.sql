@@ -23,8 +23,8 @@
    how much spend is not yet visible in the export. Projection = MTD + run rate (average of the
    last 72 complete hours of estimated net) x hours left in the month.
    Months follow US/Pacific time, matching Cloud Billing invoice months.
-   [REVIEW REQUIRED - K6] Net cost = cost + all credits (tax excluded); it will not match CCM's
-   total_net_cost until the two definitions are aligned.
+   [REVIEW REQUIRED - K6] Net cost = cost + all credits (tax excluded), the same definition as CCM's
+   total_net_cost; keep the two aligned if either changes.
    [REVIEW REQUIRED - K7] The run rate is a simple 3-day average; swap in a forecast (e.g. forecast_fact from
    the metadata enrichment example) for finance-grade projections.
    ===================================================================================== */
