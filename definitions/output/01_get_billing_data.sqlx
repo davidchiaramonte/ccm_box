@@ -34,8 +34,10 @@ pre_operations {
     `SELECT MAX(max_source_date) FROM ${ref(dataform.projectConfig.vars.log_table_name)} where process_end_time IS NOT NULL`,
     `SELECT cast('${dataform.projectConfig.vars.default_start_date}' as date)`)}
   );
-
--- TODO: determine latest full partition to use for max_source_date
+  -- Export partitions are by export date (UTC); only closed partitions (before today, UTC) are
+  -- loaded. Declared once so the main query and post_operations use the same bound even if the run
+  -- crosses midnight UTC.
+  DECLARE _load_until DATE DEFAULT CURRENT_DATE();
 
 }
 
@@ -47,7 +49,7 @@ FROM
   ${ref(dataform.projectConfig.vars.source_view_name)} AS source_data
 WHERE
   source_data.PARTITIONTIME >= TIMESTAMP(_filter_date)
-  AND source_data.PARTITIONTIME < TIMESTAMP_TRUNC(CURRENT_TIMESTAMP(), DAY)
+  AND source_data.PARTITIONTIME < TIMESTAMP(_load_until)
 
 post_operations {
   -- After the main query succeeds, update the log table with run metadata.
@@ -65,15 +67,14 @@ post_operations {
       SELECT process_id FROM ${ref(dataform.projectConfig.vars.log_table_name)} WHERE process_end_time IS NULL
     );
 
-    -- Determine the start date for the next batch window (the high-water mark).
-    SET v_start_of_batch_date = (
-      SELECT
-        ${when(incremental(), 
-          `(SELECT COALESCE(MAX(max_source_date), DATE('${dataform.projectConfig.vars.default_start_date}')) 
-            FROM ${ref(dataform.projectConfig.vars.log_table_name)} WHERE process_end_time IS NOT NULL)`,
-          `DATE('${dataform.projectConfig.vars.default_start_date}')`
-        )}
-    );
+    -- The batch window is exactly what the main query loaded: export partitions
+    -- [_filter_date, _load_until). The metadata must describe the same window:
+    --   * usage_dates_processed = every usage date that received rows in this batch, so the
+    --     downstream steps rebuild those dates (including older dates that got late rows);
+    --   * max_source_date = _load_until, the first partition NOT yet loaded (exclusive high-water
+    --     mark). The next run starts there, so every partition is loaded exactly once - no gaps,
+    --     and no reloads/duplicates when today's partition is still empty at run time.
+    SET v_start_of_batch_date = _filter_date;
 
     -- Gather metadata directly from the source data for this batch to avoid race conditions.
     -- TODO: this is expensive, we could change to partition checks in I_S and @@row_count?
@@ -81,10 +82,10 @@ post_operations {
       SELECT AS STRUCT
         COUNT(1) as records_added,
         ARRAY_AGG(DISTINCT DATE(usage_start_time, "${dataform.projectConfig.vars.billing_source_timezone}")) AS usage_dates_processed,
-        COALESCE(MAX(DATE(PARTITIONTIME)), v_start_of_batch_date) as max_processed_partition_date
+        _load_until as max_processed_partition_date
       FROM ${ref(dataform.projectConfig.vars.source_view_name)}
-      WHERE PARTITIONTIME > TIMESTAMP(v_start_of_batch_date)
-        --AND PARTITIONTIME < TIMESTAMP_TRUNC(CURRENT_TIMESTAMP(), DAY)
+      WHERE PARTITIONTIME >= TIMESTAMP(v_start_of_batch_date)
+        AND PARTITIONTIME < TIMESTAMP(_load_until)
     );
 
     -- Update the active log row with the correctly determined metadata.
