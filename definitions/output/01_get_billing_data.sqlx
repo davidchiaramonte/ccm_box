@@ -29,16 +29,34 @@ config {
 }
 
 pre_operations {
-  DECLARE _filter_date DATE DEFAULT (
+  -- High-water mark: the first export partition not yet loaded (exclusive), from the last
+  -- successful run.
+  DECLARE _hwm DATE DEFAULT (
     ${when(incremental(),
-    `SELECT MAX(max_source_date) FROM ${ref(dataform.projectConfig.vars.log_table_name)} where process_end_time IS NOT NULL`,
+    `SELECT COALESCE(MAX(max_source_date), cast('${dataform.projectConfig.vars.default_start_date}' as date)) FROM ${ref(dataform.projectConfig.vars.log_table_name)} where process_end_time IS NOT NULL`,
     `SELECT cast('${dataform.projectConfig.vars.default_start_date}' as date)`)}
   );
-  -- Export partitions are by export date (UTC); only closed partitions (before today, UTC) are
-  -- loaded. Declared once so the main query and post_operations use the same bound even if the run
+  -- Export partitions are by export date (UTC). Only partitions before today (UTC) are loaded.
+  -- Declared once so the main query and post_operations use the same bound even if the run
   -- crosses midnight UTC.
   DECLARE _load_until DATE DEFAULT CURRENT_DATE();
-
+  -- Rows stamped with yesterday's export date can still land a few hours after midnight UTC, so
+  -- incremental runs RE-LOAD the last loaded partition (overlap of 1 day): its rows are deleted
+  -- below and inserted again by the main query, so late rows are picked up without duplicates.
+  DECLARE _filter_date DATE DEFAULT ${when(incremental(),
+    `GREATEST(DATE_SUB(_hwm, INTERVAL 1 DAY), cast('${dataform.projectConfig.vars.default_start_date}' as date))`,
+    `_hwm`)};
+  ${when(incremental(), `
+  DECLARE _min_usage_date DATE DEFAULT (
+    SELECT MIN(DATE(usage_start_time, '${dataform.projectConfig.vars.billing_source_timezone}'))
+    FROM ${ref(dataform.projectConfig.vars.source_view_name)}
+    WHERE PARTITIONTIME >= TIMESTAMP(_filter_date) AND PARTITIONTIME < TIMESTAMP(_hwm)
+  );
+  IF _min_usage_date IS NOT NULL THEN
+    DELETE FROM ${self()}
+    WHERE usage_start_date >= _min_usage_date
+      AND PARTITIONTIME >= TIMESTAMP(_filter_date) AND PARTITIONTIME < TIMESTAMP(_hwm);
+  END IF;`, ``)}
 }
 
 -- Main query
@@ -68,12 +86,13 @@ post_operations {
     );
 
     -- The batch window is exactly what the main query loaded: export partitions
-    -- [_filter_date, _load_until). The metadata must describe the same window:
+    -- [_filter_date, _load_until), including the re-loaded overlap partition. The metadata must
+    -- describe the same window:
     --   * usage_dates_processed = every usage date that received rows in this batch, so the
     --     downstream steps rebuild those dates (including older dates that got late rows);
     --   * max_source_date = _load_until, the first partition NOT yet loaded (exclusive high-water
-    --     mark). The next run starts there, so every partition is loaded exactly once - no gaps,
-    --     and no reloads/duplicates when today's partition is still empty at run time.
+    --     mark). The next run loads from there (plus the 1-day delete-and-reload overlap), so there
+    --     are no gaps and no duplicates, even when today's partition is still empty at run time.
     SET v_start_of_batch_date = _filter_date;
 
     -- Gather metadata directly from the source data for this batch to avoid race conditions.
