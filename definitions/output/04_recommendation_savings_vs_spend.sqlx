@@ -17,12 +17,13 @@
 -- Savings opportunity vs. actual spend: how much of each project's trailing 30-day net spend is
 -- addressable by Google's active recommendations, ranked by estimated monthly savings.
 config {
-  disabled: dataform.projectConfig.vars.enable_recommendations === "false",
+  // Optional feature: OFF unless enable_recommendations is exactly "true" (a missing setting means off).
+  disabled: dataform.projectConfig.vars.enable_recommendations !== "true",
   type: "view",
   name: "vw_recommendation_savings_vs_spend",
   description: "Active recommendation savings vs. trailing 30-day net spend per project (and owner, if mapped).",
   columns: {
-    net_cost_30d: "Billed net cost for the last 30 complete days: cost + ALL credits (CUD, SUD, discounts, promotions), excluding Invoice rows",
+    net_cost_30d: "Net cost for the last 30 complete days, read from total_net_cost in vw_gcp_billing_export_daily_summary (the single net cost definition)",
     est_monthly_savings: "Sum of Google's projected savings for active recommendations, normalized to a 30-day month",
     pct_of_spend_addressable: "est_monthly_savings / net_cost_30d (NULL when there was no spend)",
     top_recommendations: "Up to 5 recommendations per project, highest savings first"
@@ -32,8 +33,9 @@ config {
 WITH spend AS (
   SELECT
     project_id,
-    SUM(total_cost + total_credits) AS net_cost_30d
-  FROM ${ref(dataform.projectConfig.vars.daily_summary_table_name)}
+    -- Net cost is defined only in vw_gcp_billing_export_daily_summary (03_reporting_view.sqlx); never re-define it here.
+    SUM(total_net_cost) AS net_cost_30d
+  FROM ${ref("vw_gcp_billing_export_daily_summary")}
   WHERE usage_start_date BETWEEN DATE_SUB(CURRENT_DATE(), INTERVAL 30 DAY) AND DATE_SUB(CURRENT_DATE(), INTERVAL 1 DAY)
     AND service_description != 'Invoice'
   GROUP BY 1

@@ -8,9 +8,16 @@ instance_id            = ""                   # Limit 12 characters! Can be left
                                               # Set instance_id for each of multiple billing accounts. If only handling one billing export, leave it blank.
 region                 = "us-central1"        # Primary production region
 location               = "US"                 # Multi-regional BigQuery location - must be same for each instance_id to support unioning in a MV
-time_zone              = "America/Los_Angeles" # Time zone for cron schedules
-dataform_release_cron_schedule  = "0 17 * * *"  # Daily Git compile (in time_zone). null = no schedule
-dataform_workflow_cron_schedule = "30 17 * * *" # Daily pipeline run (in time_zone). Must finish before the alerting trigger (04:00 UTC)
+
+# --- Scheduling & time zone: the only lines to edit to change or turn off scheduling ---
+# Dataform compiles from Git and runs the pipeline daily on this schedule (in time_zone).
+# To turn scheduling off (for example if you trigger runs from CI/CD or BigQuery Data Transfer
+# Service), set BOTH cron values to null. To change the time, edit the cron values.
+time_zone                       = "America/Los_Angeles" # Customer time zone: schedules and (by default) usage dates
+dataform_release_cron_schedule  = "45 2 * * *"          # Compile from Git at 02:45 (null = off)
+dataform_workflow_cron_schedule = "0 3 * * *"           # Pipeline run at 03:00 (null = off)
+# billing_source_timezone       = null                  # Usage-date time zone if different from time_zone (changing it needs a full refresh)
+
 deletion_protection    = true                 # Safe default to protect production data
 
 # --- Source Billing Data Context ---

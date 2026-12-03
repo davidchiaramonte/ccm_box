@@ -61,7 +61,9 @@ These instructions assume your organization is already [exporting its billing da
 
 [Optional] If your organization has also enabled the [Recommendations Export](https://docs.cloud.google.com/recommender/docs/bq-export/export-recommendations-to-bq), then complete these additional steps.
 
-1. In the workflow settings (or Terraform variables), set `recommendations_table_name` to the name of your Recommendations export table (set up via https://cloud.google.com/recommender/docs/bq-export/export-recommendations-to-bq) and set `enable_recommendations` to `"true"`.
+Recommendations are **off by default** and nothing else in the pipeline depends on them. They stay off unless `enable_recommendations` is exactly `"true"`, so a missing setting means off.
+
+1. In `workflow_settings.yaml`, uncomment the "Optional: Recommender export" block and set `recommendations_table_name` to your Recommendations export table (set up via https://cloud.google.com/recommender/docs/bq-export/export-recommendations-to-bq). With Terraform, set `enable_recommendations = true` and `recommendations_table_name` in your `.tfvars` file instead.
 1. If the export lives somewhere other than the billing export's project/dataset, set `recommendations_project` / `recommendations_dataset` (Terraform: `recommendations_project_id` / `recommendations_dataset_name`). Blank values fall back to `raw_billing_project` / `raw_billing_dataset`. The Dataform service account needs BigQuery Data Viewer on that dataset.
 1. Optionally set `recommendations_owner_mapping_table` (Terraform: same name) to a fully-qualified table with `project_id`, `owner_email`, `department_name` columns (for example, the anomaly alerting toolkit's `project_owner_mapping`) to attribute recommendations to owners.
 
@@ -74,7 +76,15 @@ When enabled, the pipeline builds:
 | `vw_recommendation_savings_vs_spend` | Per project/owner: active recommendation count, estimated monthly savings, trailing 30-day net spend, % of spend addressable, savings rank, and the top 5 recommendations. |
 
 ### Scheduling
-The Terraform deployment schedules a daily Git compile (`dataform_release_cron_schedule`) and a daily pipeline run (`dataform_workflow_cron_schedule`), both interpreted in `time_zone`. Without these the pipeline only runs when invoked manually. If you also deploy the anomaly alerting toolkit, keep the pipeline run ahead of its daily alert trigger (04:00 UTC by default).
+By default, Terraform schedules a daily Git compile at 02:45 (`dataform_release_cron_schedule`) and a daily pipeline run at 03:00 (`dataform_workflow_cron_schedule`), both in `time_zone`.
+
+**To change or turn off the schedule**, edit the "Scheduling & time zone" block in your environment `.tfvars` file and run `terraform apply`. It's one contiguous block in one file:
+- To change the time, edit the cron values.
+- To turn scheduling off (for example if you trigger runs from CI/CD, a deployment pipeline, or BigQuery Data Transfer Service), set both cron values to `null`. The pipeline then only runs when invoked.
+
+If you also deploy the anomaly alerting toolkit, schedule its daily alert trigger after the pipeline run finishes.
+
+**Time zone:** usage dates in the pipeline tables use `billing_source_timezone` in `workflow_settings.yaml`, the single place the pipeline reads it. With Terraform it's set from `time_zone`, unless you set `billing_source_timezone` separately. Changing it on an existing deployment requires a full refresh.
 
 ### Examples
 [SQL Queries/Example - Metadata Enrichment](SQL%20Queries/Example%20-%20Metadata%20Enrichment/README.md) is a plain BigQuery SQL example for enriching CCM data with FinOps planning metadata: ownership hierarchy, unit normalization, unit prices, and versioned forecasts. Read the caveats in its README before relying on results.
@@ -102,6 +112,11 @@ We use Terraform to provision the Dataform repository, the required Service Acco
     raw_billing_project_id = "your-raw-billing-project-id"
     raw_billing_dataset_name = "your_raw_billing_dataset"
     raw_billing_table_name   = "gcp_billing_export_v1_XXXXXX_XXXXXX_XXXXXX"
+
+    # Scheduling & time zone (set both cron values to null to turn scheduling off; see "Scheduling")
+    time_zone                       = "America/Los_Angeles"
+    dataform_release_cron_schedule  = "45 2 * * *"
+    dataform_workflow_cron_schedule = "0 3 * * *"
 
     # Git Integration
     dataform_git_remote_url     = "git@github.com:your-org/ccm-toolkit.git"

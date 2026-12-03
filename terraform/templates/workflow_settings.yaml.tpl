@@ -52,7 +52,9 @@ vars:
   dest_table_name: "usage_partitioned_billing_export"
   # Other settings
   billing_source_partition_column: "PARTITIONTIME"
-  billing_source_timezone: "America/Los_Angeles"
+  # Time zone for usage dates (single source of truth for the pipeline). Set via Terraform time_zone /
+  # billing_source_timezone. Changing it on an existing deployment requires a full refresh.
+  billing_source_timezone: "${billing_source_timezone}"
   
   # --- Step 2: Build Daily Aggregate Summary Table ---
   daily_summary_table_name: "gcp_billing_export_daily_summary"

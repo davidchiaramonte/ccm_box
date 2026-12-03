@@ -25,7 +25,7 @@
    Run order / prerequisites
      Files 01 and 03. Returns rows once forecast_fact is populated (file 07 or your own forecasts).
      Run files 01 -> 08 in order (see README.md in this folder). All files are plain BigQuery SQL and can
-     be adopted as views, a materialized view (file 03), scheduled queries (file 07), or Dataform .sqlx.
+     be adopted as views, scheduled queries (files 03 and 07), or Dataform .sqlx.
 
    PLACEHOLDERS (find-and-replace in every file before running)
      {{PROJECT_ID}}           Project hosting the CCM toolkit dataset and the new enrichment dataset
@@ -40,12 +40,11 @@
           can overshoot badly (a +/-25%/month cap produced 55x growth over 18 months in testing).
           Tune v_growth_months, v_growth_cap (default +/-5%/month), and v_horizon_months to your
           history, or replace the file with your Prophet/ML output written to forecast_fact.
-     [C4] Net cost must stay aligned with the CCM reporting view
-          These files define net cost as cost + ALL credits (CUD, SUD, discounts, promotions,
-          etc.), the same definition as total_net_cost in the toolkit's
-          vw_gcp_billing_export_daily_summary (which also excludes Invoice rows such as tax). If you
-          change one definition, change the other. Forecasts written to forecast_fact must use the
-          same definition for lock deltas to be meaningful.
+     [C4] Net cost is read from the CCM reporting view, never re-defined here
+          net_cost = SUM(total_net_cost) from the toolkit's vw_gcp_billing_export_daily_summary,
+          the one place where net cost is defined (definitions/output/03_reporting_view.sqlx).
+          To change the definition, change it there. Forecasts written to forecast_fact must use
+          the same definition for lock deltas to be meaningful.
      Sections that need review are marked inline with [REVIEW REQUIRED - Cn].
    ===================================================================================== */
 

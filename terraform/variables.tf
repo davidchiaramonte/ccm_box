@@ -43,22 +43,29 @@ variable "enable_dataform_repo" {
 }
 
 variable "time_zone" {
-  description = "The time zone for setting Dataform release and workflow cron schedules"
+  description = "Customer time zone (IANA name). Used for the Dataform schedules and, unless billing_source_timezone is set, for usage dates in the pipeline tables."
   type        = string
   default     = "America/Los_Angeles"
 }
 
-variable "dataform_release_cron_schedule" {
-  description = "Cron (in var.time_zone) for compiling the Dataform release config from Git. Must run before dataform_workflow_cron_schedule. Set to null to disable scheduled compilation."
+variable "billing_source_timezone" {
+  description = "Time zone for usage dates in the pipeline tables (written to workflow_settings.yaml as billing_source_timezone, the single place the pipeline reads it). null = use time_zone. Changing it on an existing deployment requires a full refresh."
   type        = string
-  default     = "0 17 * * *" # 5:00 PM Pacific = 00:00/01:00 UTC, after the prior UTC billing day closes
+  default     = null
+  nullable    = true
+}
+
+variable "dataform_release_cron_schedule" {
+  description = "Cron (in var.time_zone) for compiling the Dataform release config from Git. Must run before dataform_workflow_cron_schedule. Set to null to turn off scheduled compilation (for example when runs are triggered from CI/CD or BigQuery Data Transfer Service)."
+  type        = string
+  default     = "45 2 * * *" # 02:45 local, 15 minutes before the pipeline run
   nullable    = true
 }
 
 variable "dataform_workflow_cron_schedule" {
-  description = "Cron (in var.time_zone) for the daily CCM pipeline run. Without a schedule the pipeline only runs when invoked manually. If the anomaly alerting toolkit is deployed, this must finish before its daily alert trigger (04:00 UTC by default). Set to null to disable."
+  description = "Cron (in var.time_zone) for the daily CCM pipeline run. Set to null to turn off scheduling (for example when runs are triggered from CI/CD or BigQuery Data Transfer Service); the pipeline then only runs when invoked. If the anomaly alerting toolkit is deployed, schedule its daily alert trigger after this run finishes."
   type        = string
-  default     = "30 17 * * *" # 5:30 PM Pacific = 00:30/01:30 UTC
+  default     = "0 3 * * *" # 03:00 local. Billing export partitions are final by then (they settle 1-3 hours after midnight UTC) for time zones in the Americas.
   nullable    = true
 }
 

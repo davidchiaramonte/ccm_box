@@ -17,7 +17,8 @@
 -- Active (open) recommendations with a resolved project_id and optional owner.
 -- Shared foundation for savings reporting, owner digests, and anomaly-alert enrichment.
 config {
-  disabled: dataform.projectConfig.vars.enable_recommendations === "false",
+  // Optional feature: OFF unless enable_recommendations is exactly "true" (a missing setting means off).
+  disabled: dataform.projectConfig.vars.enable_recommendations !== "true",
   type: "view",
   name: "vw_active_recommendations",
   description: "ACTIVE recommendations from the latest Recommender export snapshot, with project_id resolved from billing data and optional owner/department.",

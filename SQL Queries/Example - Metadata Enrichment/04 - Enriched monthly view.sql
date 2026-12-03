@@ -25,7 +25,7 @@
    Run order / prerequisites
      Files 01-03. Produces 'Unmapped' / NULL enrichment until reference tables are loaded.
      Run files 01 -> 08 in order (see README.md in this folder). All files are plain BigQuery SQL and can
-     be adopted as views, a materialized view (file 03), scheduled queries (file 07), or Dataform .sqlx.
+     be adopted as views, scheduled queries (files 03 and 07), or Dataform .sqlx.
 
    PLACEHOLDERS (find-and-replace in every file before running)
      {{PROJECT_ID}}           Project hosting the CCM toolkit dataset and the new enrichment dataset
@@ -41,12 +41,11 @@
           finance's definitions (e.g. how compute/CBT hours become cores/nodes) and add conversions
           for SKUs it does not cover (networking, operations, licenses, etc.). Check 08-7c lists
           the top uncovered SKUs.
-     [C4] Net cost must stay aligned with the CCM reporting view
-          These files define net cost as cost + ALL credits (CUD, SUD, discounts, promotions,
-          etc.), the same definition as total_net_cost in the toolkit's
-          vw_gcp_billing_export_daily_summary (which also excludes Invoice rows such as tax). If you
-          change one definition, change the other. Forecasts written to forecast_fact must use the
-          same definition for lock deltas to be meaningful.
+     [C4] Net cost is read from the CCM reporting view, never re-defined here
+          net_cost = SUM(total_net_cost) from the toolkit's vw_gcp_billing_export_daily_summary,
+          the one place where net cost is defined (definitions/output/03_reporting_view.sqlx).
+          To change the definition, change it there. Forecasts written to forecast_fact must use
+          the same definition for lock deltas to be meaningful.
      [C6] Ownership matching rules are assumptions
           The enriched view picks the most specific mapping row (project+sku+region > project+sku >
           project+region > project) with inclusive start / exclusive end dates. Confirm this
@@ -148,7 +147,7 @@ SELECT
        / IF(c.time_basis = 'MONTHLY_AVERAGE', m.hours_in_period, 1)) AS normalized_usage,
   -- Cost
   m.cost, m.credits, m.resource_cud_credits, m.flex_cud_legacy_credits, m.fee_utilization_offset_credits,
-  m.sud_credits, m.discount_credits, m.promotion_credits, m.net_cost, m.net_cost_excl_promotions, m.cost_at_list,
+  m.sud_credits, m.discount_credits, m.promotion_credits, m.net_cost, m.cost_at_list,
   SAFE_DIVIDE(m.net_cost, NULLIF(m.physical_usage_in_pricing_units, 0)) AS effective_net_rate_per_pricing_unit,
   -- Unit pricing
   p.price_type, p.price_basis, p.unit_price, p.currency AS price_currency,

@@ -16,6 +16,11 @@
 
 -- View for reporting tools
 -- IMPORTANT: This is the one place in this repository where "net cost" is defined. Alter definition here as needed.
+--   Everything else (project_daily_spend, recommendation views, SQL examples, the alerting toolkit)
+--   reads total_net_cost from this view; never re-define it elsewhere.
+--   Changing it is a view change only: the repartitioned billing table is not rebuilt. Then run a
+--   full refresh of project_daily_spend (it stores total_net_cost) and retrain any model trained
+--   on it (for example the alerting toolkit's ARIMA model).
 -- NOTE: This file will fail the Compiled queries check in right-nav of Dataform
 --   but will execute fine once wrapped in a CREATE VIEW when executed in a workflow
 config {

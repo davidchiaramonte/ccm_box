@@ -18,6 +18,7 @@ WITH DailyAggregates AS (
   SELECT
     usage_start_date,
     SUM(total_cost) AS total_cost,
+    SUM(total_net_cost) AS total_net_cost,  -- read from the view: net cost is defined only in vw_gcp_billing_export_daily_summary
     SUM(total_credits) AS total_credits,
     (
       SUM(total_discount) + SUM(total_promotion) + SUM(total_sud) + SUM(total_rcud) + SUM(total_fcud_legacy) + SUM(total_fee_utilization_offset_credits) + SUM(total_free_tier) + SUM(total_reseller_margin) + SUM(total_subscription_benefit)
@@ -32,7 +33,7 @@ WITH DailyAggregates AS (
     SUM(total_reseller_margin) AS total_reseller_margin,
     SUM(total_subscription_benefit) AS total_subscription_benefit
   FROM
-    `<project>.<dataset>.gcp_billing_export_daily_summary`
+    `<project>.<dataset>.vw_gcp_billing_export_daily_summary`
   WHERE
     usage_start_date > "2025-01-01"
     -- and  service_description != 'Invoice' -- taxes, etc, this matches a gcp console filter
@@ -61,7 +62,7 @@ SELECT
   usage_start_date,
   -- Format all numeric columns using the corrected FORMAT specifier
   CONCAT('$ ', FORMAT("%'.2f", total_cost)) AS total_cost,
-  CONCAT('$ ', FORMAT("%'.2f", total_cost+total_credits)) AS total_net_cost,  -- same definition as vw_gcp_billing_export_daily_summary
+  CONCAT('$ ', FORMAT("%'.2f", total_net_cost)) AS total_net_cost,  -- as defined in vw_gcp_billing_export_daily_summary
   CONCAT('$ ', FORMAT("%'.2f", total_promotion)) AS total_promotion,
   CONCAT('$ ', FORMAT("%'.2f", total_credits)) AS total_credits,
   CONCAT('$ ', FORMAT("%'.2f", add_all_credit_types)) AS add_all_credit_types,

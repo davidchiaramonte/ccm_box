@@ -38,20 +38,30 @@ vars:
   source_view_name: "src_vw_gcp_billing_export_filtered"
   
   # --- Step 1: Build Repartitioned Billing Export Table---
-  # Raw physical source table for billing & recommendations exports
+  # Raw physical source table for the billing export
   raw_billing_table_name: "<raw billing export table>"
   raw_billing_dataset: "<raw billing export dataset>"
   raw_billing_project: "<raw billing export gcp project>"
-  recommendations_table_name: "<recommendations_export_table_name>"
   # --- if Azure exports are available, enable these tasks
   raw_azure_table_name: "<raw Azure billing export table>"
   raw_azure_dataset: "<raw Azure billing export dataset>"
   azure_advisor_table_name: "azure_advisor"
 
+  # --- Optional: Recommender export (OFF unless enable_recommendations is "true") ---
+  # Nothing else in the pipeline depends on it. To enable, uncomment and customize these lines.
+  # The Dataform service account needs BigQuery Data Viewer on the export dataset.
+  # enable_recommendations: "true"
+  # recommendations_table_name: "recommendations_export"
+  # recommendations_project: ""               # blank = raw_billing_project
+  # recommendations_dataset: ""               # blank = raw_billing_dataset
+  # recommendations_owner_mapping_table: ""   # optional project.dataset.table with project_id, owner_email, department_name
+
   # Destination table for the staging table for GCP billing data, repartitioned on usage_start_date
   dest_table_name: "usage_partitioned_billing_export"
   # Other settings
   billing_source_partition_column: "PARTITIONTIME"
+  # Time zone for usage dates: the single place the pipeline reads it. Changing it on an existing
+  # deployment requires a full refresh.
   billing_source_timezone: "America/Los_Angeles"
   
   # --- Step 2: Build Daily Aggregate Summary Table ---

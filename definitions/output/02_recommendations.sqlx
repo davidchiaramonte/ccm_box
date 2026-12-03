@@ -15,7 +15,8 @@
 */
 
 config {
-  disabled: dataform.projectConfig.vars.enable_recommendations === "false",
+  // Optional feature: OFF unless enable_recommendations is exactly "true" (a missing setting means off).
+  disabled: dataform.projectConfig.vars.enable_recommendations !== "true",
   type: "table",
   dependencies: ["00_init_pipeline"],
   name: "gcp_billing_recommendations",
@@ -36,19 +37,19 @@ WITH
     ancestors.organization_id AS organization_id,
     _PARTITIONTIME AS PARTITIONTIME
   FROM
-    ${ref(dataform.projectConfig.vars.recommendations_table_name)} AS t1
+    ${ref(dataform.projectConfig.vars.recommendations_table_name || "recommendations_export")} AS t1
   WHERE
     t1._PARTITIONTIME = (
     SELECT
       MAX(_PARTITIONTIME)
     FROM
-      ${ref(dataform.projectConfig.vars.recommendations_table_name)}
+      ${ref(dataform.projectConfig.vars.recommendations_table_name || "recommendations_export")}
       )
   -- To combine exports from multiple organizations, UNION ALL additional
   -- export tables here using the same SELECT and latest-partition filter.
    ),
   -- Keep the most recently refreshed recommendation per target resource set + subtype.
-  -- (Arrays cannot be used in GROUP BY / PARTITION BY, so the key is built from a string.)
+  -- (BigQuery can't PARTITION BY an ARRAY, so the key is built from a string.)
   LatestRecommendations AS (
   SELECT
     *

@@ -24,28 +24,27 @@
    data onto the CCM daily summary would fan out costs).
 
    Run order / prerequisites
-     File 01; the CCM toolkit's gcp_billing_export_daily_summary.
+     File 01; the CCM toolkit's vw_gcp_billing_export_daily_summary.
      Run files 01 -> 08 in order (see README.md in this folder). All files are plain BigQuery SQL and can
-     be adopted as views, a materialized view (file 03), scheduled queries (file 07), or Dataform .sqlx.
+     be adopted as views, scheduled queries (files 03 and 07), or Dataform .sqlx.
 
    PLACEHOLDERS (find-and-replace in every file before running)
      {{PROJECT_ID}}           Project hosting the CCM toolkit dataset and the new enrichment dataset
-     {{CCM_DATASET}}          CCM toolkit dataset (contains gcp_billing_export_daily_summary)
+     {{CCM_DATASET}}          CCM toolkit dataset (contains vw_gcp_billing_export_daily_summary)
      {{ENRICHMENT_DATASET}}   New dataset for these objects (created by file 01 if missing)
      {{LOCATION}}             BigQuery location of the CCM dataset (e.g. US). Must match for joins.
      {{START_DATE}}           Earliest usage date to expose (YYYY-MM-DD), e.g. 2024-08-01
 
    CAVEATS THAT APPLY TO THIS FILE - review before relying on results
-     [C4] Net cost must stay aligned with the CCM reporting view
-          These files define net cost as cost + ALL credits (CUD, SUD, discounts, promotions,
-          etc.), the same definition as total_net_cost in the toolkit's
-          vw_gcp_billing_export_daily_summary (which also excludes Invoice rows such as tax). If you
-          change one definition, change the other. Forecasts written to forecast_fact must use the
-          same definition for lock deltas to be meaningful.
-     [C5] Materialized view conversion is validated in a sandbox only
-          Converting vw_monthly_project_sku_cost to a materialized view worked as written in a test
-          project. Validate in your project (partition-filter requirements on the CCM daily
-          summary, refresh cost and staleness settings) before relying on it.
+     [C4] Net cost is read from the CCM reporting view, never re-defined here
+          net_cost = SUM(total_net_cost) from the toolkit's vw_gcp_billing_export_daily_summary,
+          the one place where net cost is defined (definitions/output/03_reporting_view.sqlx).
+          To change the definition, change it there. Forecasts written to forecast_fact must use
+          the same definition for lock deltas to be meaningful.
+     [C5] Persisting file 03 needs a table, not a materialized view
+          File 03 reads the net cost view, and BigQuery materialized views can't read logical
+          views. To persist it, write it to a table with a scheduled query or a Dataform table,
+          and validate refresh cost and staleness in your project before relying on it.
      Sections that need review are marked inline with [REVIEW REQUIRED - Cn].
    ===================================================================================== */
 
@@ -54,15 +53,12 @@
 -- Grain: usage month x invoice month x billing account x project x service x SKU x region.
 -- Joining monthly planning data onto the CCM daily summary would fan out costs; join here.
 --
--- [REVIEW REQUIRED - C5] Materialized view conversion is validated in a sandbox only.
---   See the caveat list at the top of this file and in README.md.
--- Materialized view note: this is a single-table aggregation over the CCM daily summary, the
--- natural MV candidate. To materialize, change CREATE OR REPLACE VIEW to
--- CREATE MATERIALIZED VIEW (validate in your project first).
+-- [REVIEW REQUIRED - C5] To persist this view, use a scheduled query or Dataform table (a
+--   materialized view can't read the net cost view). See the caveat list and README.md.
 -- =====================================================================================
 -- [REVIEW REQUIRED - C4] Net cost must match the CCM reporting view's definition.
---   net_cost below = cost + ALL credits, the same as total_net_cost in the CCM reporting view
---   (definitions/output/03_reporting_view.sqlx); net_cost_excl_promotions is also provided.
+--   net_cost below is read from total_net_cost in the CCM reporting view
+--   (definitions/output/03_reporting_view.sqlx), the single net cost definition.
 --   See the caveat list at the top of this file and in README.md.
 CREATE OR REPLACE VIEW `{{PROJECT_ID}}.{{ENRICHMENT_DATASET}}.vw_monthly_project_sku_cost`
 OPTIONS (description = 'Monthly CCM actuals at project x SKU x region grain')
@@ -92,9 +88,8 @@ SELECT
   SUM(total_sud)                                           AS sud_credits,
   SUM(total_discount)                                      AS discount_credits,
   SUM(total_promotion)                                     AS promotion_credits,
-  SUM(total_cost + total_credits)                          AS net_cost,
-  SUM(total_cost + total_credits - total_promotion)        AS net_cost_excl_promotions,
+  SUM(total_net_cost)                                      AS net_cost,  -- single definition: CCM reporting view
   SUM(total_cost_at_list)                                  AS cost_at_list
-FROM `{{PROJECT_ID}}.{{CCM_DATASET}}.gcp_billing_export_daily_summary`
+FROM `{{PROJECT_ID}}.{{CCM_DATASET}}.vw_gcp_billing_export_daily_summary`
 WHERE usage_start_date >= '{{START_DATE}}'
 GROUP BY 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13;

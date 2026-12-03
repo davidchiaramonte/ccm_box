@@ -25,7 +25,7 @@
    Run order / prerequisites
      File 01; the CCM toolkit's gcp_billing_export_daily_summary.
      Run files 01 -> 08 in order (see README.md in this folder). All files are plain BigQuery SQL and can
-     be adopted as views, a materialized view (file 03), scheduled queries (file 07), or Dataform .sqlx.
+     be adopted as views, scheduled queries (files 03 and 07), or Dataform .sqlx.
 
    PLACEHOLDERS (find-and-replace in every file before running)
      {{PROJECT_ID}}           Project hosting the CCM toolkit dataset and the new enrichment dataset

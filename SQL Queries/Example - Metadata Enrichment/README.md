@@ -7,7 +7,7 @@ months roll over.
 
 These files are an **example to adapt**, not part of the Dataform pipeline. Dataform only
 compiles `definitions/`, so nothing here runs automatically. Each object can be adopted as a
-view, a materialized view, a scheduled query, or a Dataform `.sqlx` file.
+view, a scheduled query (table), or a Dataform `.sqlx` file.
 
 ## Files (run in order)
 
@@ -15,7 +15,7 @@ view, a materialized view, a scheduled query, or a Dataform `.sqlx` file.
 | :--- | :--- | :--- |
 | `01 - Setup dataset and reference tables.sql` | Dataset plus `owner_mapping`, `sku_unit_conversion`, `sku_unit_price`, `forecast_fact` | Canonical tables you load. `forecast_fact` is **long and versioned**, replacing month-named columns (`sep26_*`, `nov26..mar28_*`). |
 | `02 - Owner mapping adapter view.sql` | `vw_owner_mapping_adapter` | **The only file to edit** when the real ownership tables land in BigQuery. Keep the output column names. |
-| `03 - Monthly actuals view.sql` | `vw_monthly_project_sku_cost` | Monthly CCM actuals at month × billing account × project × service × SKU × region. **Join monthly planning data here**, not to the daily summary (that duplicates costs). Candidate materialized view. |
+| `03 - Monthly actuals view.sql` | `vw_monthly_project_sku_cost` | Monthly CCM actuals at month × billing account × project × service × SKU × region. **Join monthly planning data here**, not to the daily summary (that duplicates costs). Can be persisted as a table (see C5). |
 | `04 - Enriched monthly view.sql` | `vw_monthly_cost_enriched` | Actuals + owner (most specific match) + normalized usage + unit price + cost at unit price. |
 | `05 - Forecast views.sql` | `vw_forecast_vs_actual`, `vw_forecast_horizon_wide` | Latest vs. locked forecast vs. actual, lock delta, MTD linear projection, and a spreadsheet-style pivot with **stable** columns (`m00`..`m18`). |
 | `06 - Starter unit conversions.sql` | Rows in `sku_unit_conversion` | Rule-based starter rows. Never overwrites existing rows. |
@@ -44,15 +44,15 @@ marked inline with `[REVIEW REQUIRED - Cn]`.
 | **C1** | **Ownership source column names are assumed.** The commented example assumes column names for an ownership source table and a service catalog table, and the join key between them. Confirm the real schemas first. | 02 |
 | **C2** | **Starter unit conversions are rule-based guesses.** `calculated_unit` is inferred from the SKU description and pricing unit, with `conversion_factor = 1.0`. Review each row against finance's definitions, and add SKUs the rules miss (networking, operations, licenses…). Check 7c lists the top SKUs without a conversion. | 01, 04, 06, 08 |
 | **C3** | **The rolling-growth forecast needs tuning.** Compounding growth can overshoot badly with short or ramping history. In testing, a ±25%/month cap produced 55× growth over 18 months. Tune `v_growth_months`, `v_growth_cap` (default ±5%/month) and `v_horizon_months`, or write your Prophet/ML output to `forecast_fact` instead. | 05, 07 |
-| **C4** | **Net cost must stay aligned with the CCM reporting view.** These files use cost + **all** credits, the same definition as `vw_gcp_billing_export_daily_summary.total_net_cost` (which also excludes Invoice rows such as tax). If you change one, change the other. Forecasts must use the same definition for lock deltas to mean anything. | 01, 03, 04, 05, 07 |
-| **C5** | **The materialized-view conversion was only validated in a sandbox.** File 03 converted as written there. Validate in your own project: partition-filter requirements on the daily summary, refresh cost, and staleness settings. | 03 |
+| **C4** | **Net cost is read, never re-defined.** File 03 reads `total_net_cost` from the toolkit's `vw_gcp_billing_export_daily_summary`, the one place net cost is defined. To change it, change `definitions/output/03_reporting_view.sqlx`. Forecasts written to `forecast_fact` must use the same definition. |
+| **C5** | **Persist file 03 as a table, not a materialized view.** It reads the net cost view, and BigQuery materialized views can't read logical views. Use a scheduled query or a Dataform table, and validate refresh cost and staleness in your project. |
 | **C6** | **Ownership matching rules are assumptions.** The most specific row wins: project+SKU+region, then project+SKU, then project+region, then project. Start dates are inclusive and end dates exclusive. Use project **IDs** and billing region **codes** (`us-west4`, `global`). Unmatched spend shows as `Unmapped`. | 01, 02, 04, 08 |
 | **C7** | **Unit price precedence and basis are assumptions.** Region-specific prices beat all-region prices, then CONTRACT > BLENDED > LIST, then the latest start date. `price_basis` must state whether a price is per billing pricing unit or per calculated unit. Confirm the blended-rate definition with finance. | 01, 04, 08 |
 | **C8** | **Current-month normalized usage is a partial-month average.** Monthly-average conversions divide by hours elapsed so far (data runs through yesterday). Closed months use the full month. | 04 |
 
 ## Adopting it later
 
-- **Materialized view:** change `CREATE OR REPLACE VIEW` to `CREATE MATERIALIZED VIEW` in file 03 (see C5).
+- **Persisting file 03:** write it to a table with a scheduled query or Dataform (see C5).
 - **Dataform:**
   - Each view becomes a `type: "view"` `.sqlx` file; replace fully qualified names with `${ref(...)}`.
   - Reference tables become `type: "declaration"`, or tables built from your sources.
