@@ -82,7 +82,7 @@ By default, Terraform schedules a daily Git compile at 02:45 (`dataform_release_
 - To change the time, edit the cron values.
 - To turn scheduling off (for example if you trigger runs from CI/CD, a deployment pipeline, or BigQuery Data Transfer Service), set both cron values to `null`. The pipeline then only runs when invoked.
 
-If you also deploy the anomaly alerting toolkit, schedule its daily alert trigger after the pipeline run finishes.
+**Running other actions after the pipeline:** set `post_pipeline_procedures` (Terraform list, or a comma-separated string in `workflow_settings.yaml`) to BigQuery procedures, as `project.dataset.procedure` with no arguments. They are CALLed in order as soon as the pipeline finishes, whatever triggered the run, so downstream jobs don't depend on fragile schedule timing. Blank means nothing runs. The Dataform service account needs permission to run each procedure. A failing procedure shows as a failed `99_post_pipeline_hooks` action in Dataform, without marking the data load as failed.
 
 **Time zone:** there is one time-zone setting. With Terraform it's `time_zone`, which drives both the schedules and usage dates (it's written to `workflow_settings.yaml` as `billing_source_timezone`). Without Terraform, `billing_source_timezone` in `workflow_settings.yaml` is the single place the pipeline reads it. Changing it on an existing deployment requires a full refresh.
 

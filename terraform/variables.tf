@@ -62,6 +62,12 @@ variable "dataform_workflow_cron_schedule" {
   nullable    = true
 }
 
+variable "post_pipeline_procedures" {
+  description = "Optional list of fully-qualified BigQuery procedures (project.dataset.procedure, no arguments) to CALL, in order, as soon as the pipeline finishes. Empty = nothing runs. The Dataform service account needs permission to run them."
+  type        = list(string)
+  default     = []
+}
+
 variable "raw_billing_project_id" {
   description = "The external GCP Project ID where the raw billing export table is hosted (needed to grant Dataform read access)"
   type        = string

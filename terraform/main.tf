@@ -67,6 +67,7 @@ resource "null_resource" "workflow_settings" {
       enable_recommendations     = var.enable_recommendations
       enable_azure               = var.enable_azure
       billing_source_timezone    = var.time_zone # one time-zone setting for schedules and usage dates
+      post_pipeline_procedures   = join(",", var.post_pipeline_procedures)
     })
   }
 

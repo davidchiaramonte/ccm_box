@@ -16,6 +16,7 @@ location               = "US"                 # Multi-regional BigQuery location
 time_zone                       = "America/Los_Angeles" # The one time-zone setting: schedules and usage dates (changing it needs a full refresh)
 dataform_release_cron_schedule  = "45 2 * * *"          # Compile from Git at 02:45 (null = off)
 dataform_workflow_cron_schedule = "0 3 * * *"           # Pipeline run at 03:00 (null = off)
+# post_pipeline_procedures      = ["my-project.my_dataset.my_procedure"] # Optional: CALLed right after each pipeline run
 
 deletion_protection    = false                # Set to false in dev for clean teardowns
 

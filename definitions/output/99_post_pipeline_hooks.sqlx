@@ -1,0 +1,45 @@
+/*
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#      http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+*/
+
+-- Optional post-pipeline hook: runs follow-on actions as soon as the pipeline's tables are up to date,
+-- whatever triggered the run (Dataform schedule, CI/CD, BigQuery Data Transfer Service, manual).
+-- Set post_pipeline_procedures to a comma-separated list of fully-qualified BigQuery procedures
+-- (project.dataset.procedure, no arguments). They are CALLed in order after the pipeline finishes.
+-- Blank or missing = this action is disabled and nothing runs.
+-- This is a separate action, so a failing procedure shows as a failed action in Dataform without
+-- marking the data load itself as failed. The Dataform service account needs permission to run each
+-- procedure (and whatever the procedure touches).
+
+config {
+  type: "operations",
+  disabled: (dataform.projectConfig.vars.post_pipeline_procedures || "").trim() === "",
+  dependencies: [
+    "99_end_pipeline",
+    "project_daily_spend"
+  ],
+  description: "Optional: CALLs the procedures listed in post_pipeline_procedures after the pipeline finishes."
+}
+
+js {
+  const BQ = String.fromCharCode(96);  // backtick, for quoting procedure names
+  const hookList = (dataform.projectConfig.vars.post_pipeline_procedures || "")
+    .split(",").map(s => s.trim().split(BQ).join("")).filter(s => s.length > 0);
+  const hookSql = hookList.length
+    ? hookList.map(p => "CALL " + BQ + p + BQ + "();").join("\n")
+    : "SELECT 1; -- no post-pipeline procedures configured (action disabled)";
+}
+
+${hookSql}

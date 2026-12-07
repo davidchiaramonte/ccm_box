@@ -86,20 +86,14 @@ pre_operations {
         pk,
         usage_start_date,
         -- Project labels are set by each organization, so there are no generic keys: the keys below are
-        -- COMMENTED-OUT EXAMPLES. Uncomment / rename them to pivot your organization's keys (find the keys in use
+        -- a few COMMENTED-OUT EXAMPLES. Uncomment / rename / add lines to pivot your organization's keys (find the keys in use
         -- with 'SQL Queries/Dev - Find labels in use.sql').
         -- project_label_keys (generic) lists the label keys present on the row's project. It also keeps at least
         -- one column here, which 04_join_tags_labels needs (project_labels.* EXCEPT (...)).
         ARRAY_TO_STRING(ARRAY(SELECT SPLIT(trim(label_array),':::')[0] FROM UNNEST(SPLIT(billing_export.all_project_labels,',')) AS label_array WHERE trim(label_array) != '' ORDER BY 1), ',') AS project_label_keys,
         -- (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_project_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='application-name') AS project_label_application_name,
-        -- (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_project_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='creation-date') AS project_label_creation_date,
-        -- (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_project_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='creator-name') AS project_label_creator_name,
         -- (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_project_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='environment-type') AS project_label_environment_type,
         -- (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_project_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='team-name') AS project_label_team_name,
-        -- (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_project_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='support-group-email') AS project_label_support_group_email,
-        -- (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_project_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='data-roles') AS project_label_data_roles,
-        -- (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_project_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='cmdb-application-service') AS project_label_cmdb_application_service,
-        -- (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_project_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='cmdb-support-group') AS project_label_cmdb_support_group
     FROM 
     ${ref(dataform.projectConfig.vars.daily_summary_table_name)} AS billing_export
     WHERE
