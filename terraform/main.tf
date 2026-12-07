@@ -66,7 +66,7 @@ resource "null_resource" "workflow_settings" {
       azure_advisor_table_name   = var.azure_advisor_table_name
       enable_recommendations     = var.enable_recommendations
       enable_azure               = var.enable_azure
-      billing_source_timezone    = coalesce(var.billing_source_timezone, var.time_zone)
+      billing_source_timezone    = var.time_zone # one time-zone setting for schedules and usage dates
     })
   }
 

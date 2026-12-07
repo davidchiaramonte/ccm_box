@@ -30,15 +30,15 @@ config {
   description: "Daily summary of the GCP Billing export. Includes all fields from table plus a calculated net cost.",
   columns: {
     usage_start_date: "Must include a filter on this field",
-    total_net_cost: "Cost plus ALL credits (CUDs, SUDs, discounts, promotions, free tier, etc.), excluding invoice-level costs such as tax and adjustments"
+    total_net_cost: "Cost plus all credits besides promotions, and excluding any invoice costs such as tax and adjustments"
   }
 }
 
 select daily.*
-  -- Net cost = cost + all credits (total_credits sums every credit type, including resource- and
-  -- spend-based CUDs and promotions). To exclude promotions instead, use (total_cost + total_credits - total_promotion).
+  -- Upstream definition, intentionally kept: which credits to include (and how promotion credits interact
+  -- with cost) is under review with the toolkit maintainer. Change it only here.
   , case when service_description != 'Invoice' then
-  (total_cost+total_credits)
+  (total_cost+total_fcud_legacy-total_promotion)
   else 0 end as total_net_cost
   , case when service_description in (
     'Marketplace',

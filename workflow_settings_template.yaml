@@ -42,10 +42,12 @@ vars:
   raw_billing_table_name: "<raw billing export table>"
   raw_billing_dataset: "<raw billing export dataset>"
   raw_billing_project: "<raw billing export gcp project>"
-  # --- if Azure exports are available, enable these tasks
-  raw_azure_table_name: "<raw Azure billing export table>"
-  raw_azure_dataset: "<raw Azure billing export dataset>"
-  azure_advisor_table_name: "azure_advisor"
+  # --- Optional: Azure exports (OFF unless enable_azure is "true") ---
+  # Nothing else in the pipeline depends on it. To enable, uncomment and customize these lines.
+  # enable_azure: "true"
+  # raw_azure_table_name: "<raw Azure billing export table>"
+  # raw_azure_dataset: "<raw Azure billing export dataset>"
+  # azure_advisor_table_name: "azure_advisor"
 
   # --- Optional: Recommender export (OFF unless enable_recommendations is "true") ---
   # Nothing else in the pipeline depends on it. To enable, uncomment and customize these lines.

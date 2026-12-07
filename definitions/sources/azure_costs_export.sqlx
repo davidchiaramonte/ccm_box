@@ -17,7 +17,8 @@
 -- This file declares your source view, to access the raw billing export with a partition filter always enabled.
 -- Dataform now knows this view exists and other files can ${ref()} it.
 config {
-  disabled: dataform.projectConfig.vars.enable_azure === "false",
+  // Optional feature: OFF unless enable_azure is exactly "true" (a missing setting means off).
+  disabled: dataform.projectConfig.vars.enable_azure !== "true",
   type: "view",
   tags: ["createViews"],
   name: "azure_costs_export"

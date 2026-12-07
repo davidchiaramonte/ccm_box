@@ -84,7 +84,7 @@ By default, Terraform schedules a daily Git compile at 02:45 (`dataform_release_
 
 If you also deploy the anomaly alerting toolkit, schedule its daily alert trigger after the pipeline run finishes.
 
-**Time zone:** usage dates in the pipeline tables use `billing_source_timezone` in `workflow_settings.yaml`, the single place the pipeline reads it. With Terraform it's set from `time_zone`, unless you set `billing_source_timezone` separately. Changing it on an existing deployment requires a full refresh.
+**Time zone:** there is one time-zone setting. With Terraform it's `time_zone`, which drives both the schedules and usage dates (it's written to `workflow_settings.yaml` as `billing_source_timezone`). Without Terraform, `billing_source_timezone` in `workflow_settings.yaml` is the single place the pipeline reads it. Changing it on an existing deployment requires a full refresh.
 
 ### Examples
 [SQL Queries/Example - Metadata Enrichment](SQL%20Queries/Example%20-%20Metadata%20Enrichment/README.md) is a plain BigQuery SQL example for enriching CCM data with FinOps planning metadata: ownership hierarchy, unit normalization, unit prices, and versioned forecasts. Read the caveats in its README before relying on results.

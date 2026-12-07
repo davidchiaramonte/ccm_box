@@ -43,16 +43,9 @@ variable "enable_dataform_repo" {
 }
 
 variable "time_zone" {
-  description = "Customer time zone (IANA name). Used for the Dataform schedules and, unless billing_source_timezone is set, for usage dates in the pipeline tables."
+  description = "Customer time zone (IANA name): the ONE time-zone setting. Used for the Dataform schedules and for usage dates in the pipeline tables (written to workflow_settings.yaml as billing_source_timezone). Changing it on an existing deployment requires a full refresh."
   type        = string
   default     = "America/Los_Angeles"
-}
-
-variable "billing_source_timezone" {
-  description = "Time zone for usage dates in the pipeline tables (written to workflow_settings.yaml as billing_source_timezone, the single place the pipeline reads it). null = use time_zone. Changing it on an existing deployment requires a full refresh."
-  type        = string
-  default     = null
-  nullable    = true
 }
 
 variable "dataform_release_cron_schedule" {

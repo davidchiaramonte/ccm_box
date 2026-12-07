@@ -85,21 +85,24 @@ pre_operations {
     (SELECT
         pk,
         usage_start_date,
-        -- Example keys only: replace / extend with your organization's keys. To find the keys in use
-        -- (and their cost), run 'SQL Queries/Dev - Find labels in use.sql'.
-        (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='application-name') AS label_application_name,
-        (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='creation-date') AS label_creation_date,
-        (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='creator-name') AS label_creator_name,
-        (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='environment-type') AS label_environment_type,
-        (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='team-name') AS label_team_name,
-        (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='support-group-email') AS label_support_group_email,
-        (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0] ='data-roles') AS label_data_roles,
-        (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='cmdb-application-service') AS label_cmdb_application_service,
-        (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='cmdb-support-group') AS label_cmdb_support_group,
-        (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='cost-center-gl-account') AS label_cost_center_gl_account,
-        (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='data-classification') AS label_data_classification,
-        (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='data-regulation') AS label_data_regulation,
-        (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='organization-name') AS label_organization_name,
+        -- Customer-defined label keys are COMMENTED-OUT EXAMPLES: uncomment / rename them to pivot your
+        -- organization's keys (find the keys in use, and their cost, with 'SQL Queries/Dev - Find labels in use.sql').
+        -- The keys under the GKE heading are applied by Google (GKE cost allocation) or set automatically by
+        -- Kubernetes, so they stay active. Google can add or change these keys over time; see
+        -- https://cloud.google.com/kubernetes-engine/docs/how-to/cost-allocations
+        -- (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='application-name') AS label_application_name,
+        -- (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='creation-date') AS label_creation_date,
+        -- (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='creator-name') AS label_creator_name,
+        -- (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='environment-type') AS label_environment_type,
+        -- (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='team-name') AS label_team_name,
+        -- (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='support-group-email') AS label_support_group_email,
+        -- (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0] ='data-roles') AS label_data_roles,
+        -- (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='cmdb-application-service') AS label_cmdb_application_service,
+        -- (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='cmdb-support-group') AS label_cmdb_support_group,
+        -- (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='cost-center-gl-account') AS label_cost_center_gl_account,
+        -- (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='data-classification') AS label_data_classification,
+        -- (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='data-regulation') AS label_data_regulation,
+        -- (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='organization-name') AS label_organization_name,
         --- GKE / Kubernetes labels (generic) --- 
         (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='goog-k8s-cluster-name') AS label_goog_k8s_cluster_name,
         (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='goog-k8s-cluster-location') AS label_goog_k8s_cluster_location,
@@ -108,9 +111,9 @@ pre_operations {
         (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='k8s-namespace') AS label_k8s_namespace,
         (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='k8s-workload-name') AS label_k8s_workload_name,
         (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='k8s-workload-type') AS label_k8s_workload_type,
-        (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='k8s-label/app') AS label_k8s_label_app,
-        (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='k8s-namespace-labels/app.kubernetes.io/managed-by') AS label_k8s_namespace_managed_by,
-        (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='k8s-namespace-labels/istio-injection') AS label_k8s_namespace_istio_injection,
+        -- (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='k8s-label/app') AS label_k8s_label_app,
+        -- (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='k8s-namespace-labels/app.kubernetes.io/managed-by') AS label_k8s_namespace_managed_by,
+        -- (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='k8s-namespace-labels/istio-injection') AS label_k8s_namespace_istio_injection,
         (SELECT SPLIT(trim(label_array),':::')[1] from UNNEST(SPLIT(billing_export.all_labels,',')) as label_array where SPLIT(trim(label_array),':::')[0]='k8s-namespace-labels/kubernetes.io/metadata.name') AS label_k8s_namespace_metadata_name
         
     FROM 

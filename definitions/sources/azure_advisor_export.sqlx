@@ -1,8 +1,8 @@
--- This declaration makes the persistent log table "known" to
--- Dataform's dependency graph, allowing other scripts to use ref().
+-- Declares the Azure Advisor export so other scripts can use ref() (optional Azure feature).
+-- Fallback names keep the project compiling when the optional Azure settings are commented out.
 config {
   type: "declaration",
   database: dataform.projectConfig.vars.raw_billing_project,
-  schema: dataform.projectConfig.vars.raw_azure_dataset,
-  name: dataform.projectConfig.vars.raw_azure_table_name
+  schema: dataform.projectConfig.vars.raw_azure_dataset || "azure_billing",
+  name: dataform.projectConfig.vars.azure_advisor_table_name || "azure_advisor"
 } 

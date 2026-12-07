@@ -13,10 +13,9 @@ location               = "US"                 # Multi-regional BigQuery location
 # Dataform compiles from Git and runs the pipeline daily on this schedule (in time_zone).
 # To turn scheduling off (for example if you trigger runs from CI/CD or BigQuery Data Transfer
 # Service), set BOTH cron values to null. To change the time, edit the cron values.
-time_zone                       = "America/Los_Angeles" # Customer time zone: schedules and (by default) usage dates
+time_zone                       = "America/Los_Angeles" # The one time-zone setting: schedules and usage dates (changing it needs a full refresh)
 dataform_release_cron_schedule  = "45 2 * * *"          # Compile from Git at 02:45 (null = off)
 dataform_workflow_cron_schedule = "0 3 * * *"           # Pipeline run at 03:00 (null = off)
-# billing_source_timezone       = null                  # Usage-date time zone if different from time_zone (changing it needs a full refresh)
 
 deletion_protection    = true                 # Safe default to protect production data
 

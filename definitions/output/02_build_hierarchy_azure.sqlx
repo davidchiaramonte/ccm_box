@@ -15,7 +15,8 @@
 */
 
 config {
-  disabled: dataform.projectConfig.vars.enable_azure === "false",
+  // Optional feature: OFF unless enable_azure is exactly "true" (a missing setting means off).
+  disabled: dataform.projectConfig.vars.enable_azure !== "true",
   type: "table",
   name: "azure_product_categories",
   description: "Example of generating a customer-specific Azure product hierarchy"
