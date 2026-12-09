@@ -14,14 +14,19 @@
 # limitations under the License.
 */
 
--- Optional post-pipeline hook: runs follow-on actions as soon as the pipeline's tables are up to date,
+-- Optional post-pipeline hook: triggers follow-on actions as soon as the pipeline's tables are up to date,
 -- whatever triggered the run (Dataform schedule, CI/CD, BigQuery Data Transfer Service, manual).
 -- Set post_pipeline_procedures to a comma-separated list of fully-qualified BigQuery procedures
 -- (project.dataset.procedure, no arguments). They are CALLed in order after the pipeline finishes.
 -- Blank or missing = this action is disabled and nothing runs.
--- This is a separate action, so a failing procedure shows as a failed action in Dataform without
--- marking the data load itself as failed. The Dataform service account needs permission to run each
--- procedure (and whatever the procedure touches).
+--
+-- The CCM load (raw export -> daily summary -> project_daily_spend) is an independent process: it succeeds
+-- or fails on its own. This action runs after the run is committed (99_end_pipeline), and a failing
+-- procedure never counts as a failure: each procedure is tried even if an earlier one fails, and each
+-- outcome ("<procedure>: OK" or "<procedure>: FAILED (<error>)") is appended to the run's process_msg in
+-- the log table. The action itself still completes successfully, so a failed trigger never marks the
+-- pipeline run as failed. Check process_msg (or alert on "FAILED" in it) to catch failed triggers.
+-- The Dataform service account needs permission to run each procedure (and whatever it touches).
 
 config {
   type: "operations",
@@ -30,16 +35,37 @@ config {
     "99_end_pipeline",
     "project_daily_spend"
   ],
-  description: "Optional: CALLs the procedures listed in post_pipeline_procedures after the pipeline finishes."
+  description: "Optional: CALLs the procedures listed in post_pipeline_procedures after the pipeline finishes and logs each outcome (OK / FAILED) to the run's process_msg. A failed procedure never fails the pipeline run."
 }
 
 js {
   const BQ = String.fromCharCode(96);  // backtick, for quoting procedure names
   const hookList = (dataform.projectConfig.vars.post_pipeline_procedures || "")
-    .split(",").map(s => s.trim().split(BQ).join("")).filter(s => s.length > 0);
-  const hookSql = hookList.length
-    ? hookList.map(p => "CALL " + BQ + p + BQ + "();").join("\n")
-    : "SELECT 1; -- no post-pipeline procedures configured (action disabled)";
+    .split(",").map(s => s.trim().split(BQ).join("").split("'").join("")).filter(s => s.length > 0);
+  const callBlocks = hookList.map(p =>
+    "  BEGIN\n" +
+    "    CALL " + BQ + p + BQ + "();\n" +
+    "    SET v_results = ARRAY_CONCAT(v_results, ['" + p + ": OK']);\n" +
+    "  EXCEPTION WHEN ERROR THEN\n" +
+    "    SET v_results = ARRAY_CONCAT(v_results, [FORMAT('%s: FAILED (%s)', '" + p + "', @@error.message)]);\n" +
+    "    SET v_failures = v_failures + 1;\n" +
+    "  END;").join("\n");
 }
 
-${hookSql}
+BEGIN
+  DECLARE v_results ARRAY<STRING> DEFAULT [];
+  DECLARE v_failures INT64 DEFAULT 0;
+  DECLARE v_summary STRING;
+
+${callBlocks}
+
+  SET v_summary = FORMAT('Post-pipeline procedures: %s', ARRAY_TO_STRING(v_results, '; '));
+
+  -- Log the outcome on the run that just finished (already committed by 99_end_pipeline).
+  UPDATE ${ref(dataform.projectConfig.vars.log_table_name)}
+  SET process_msg = LEFT(CONCAT(IFNULL(process_msg, ''), IF(process_msg IS NULL OR process_msg = '', '', ' | '), v_summary), 4000)
+  WHERE process_id = (SELECT MAX(process_id) FROM ${ref(dataform.projectConfig.vars.log_table_name)} WHERE process_end_time IS NOT NULL);
+
+  -- No RAISE on failure: a failed trigger is recorded in process_msg only (v_failures is kept for clarity),
+  -- so it never shows the pipeline run as failed.
+END;

@@ -20,7 +20,7 @@ Every release section lists **Added / Changed / Fixed / Removed** and ends with 
 - Terraform variables `dataform_release_cron_schedule` (default `45 2 * * *`) and `dataform_workflow_cron_schedule` (default `0 3 * * *`), interpreted in `time_zone`. Set both to `null` to turn scheduling off.
 - Optional recommendation settings `recommendations_project`, `recommendations_dataset` and `recommendations_owner_mapping_table` (Terraform: `recommendations_project_id`, `recommendations_dataset_name`, `recommendations_owner_mapping_table`). Blank values keep the previous behavior.
 - Optional views `vw_active_recommendations` and `vw_recommendation_savings_vs_spend` (only when recommendations are enabled).
-- Optional post-pipeline hook: `post_pipeline_procedures` lists BigQuery procedures to CALL as soon as the pipeline finishes (action `99_post_pipeline_hooks`, disabled when blank).
+- Optional post-pipeline hook: `post_pipeline_procedures` lists BigQuery procedures to CALL as soon as the pipeline finishes (action `99_post_pipeline_hooks`, disabled when blank). A failing procedure never fails the run: each outcome (OK / FAILED) is logged to the run's `process_msg`, and the action itself completes successfully.
 - New columns in `gcp_billing_recommendations`: `project_number`, `impact_cost_amount`, `estimated_monthly_savings`.
 - `SQL Queries/` examples: Metadata Enrichment and Cost Nowcast (not part of the pipeline).
 
