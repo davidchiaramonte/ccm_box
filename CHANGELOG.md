@@ -25,7 +25,7 @@ Every release section lists **Added / Changed / Fixed / Removed** and ends with 
 - `SQL Queries/` examples: Metadata Enrichment and Cost Nowcast (not part of the pipeline).
 
 ### Changed
-- **Recommendations and Azure are off unless `enable_recommendations` / `enable_azure` is exactly `"true"`.** Previously a missing setting turned them on. The non-Terraform `workflow_settings_template.yaml` now has commented-out blocks to uncomment.
+- **Recommendations and Azure are off unless `enable_recommendations` / `enable_azure` is exactly `"true"`.** Previously a missing setting turned them on. The Terraform variable `enable_recommendations` now also defaults to `false` (it was `true`). The non-Terraform `workflow_settings_template.yaml` now has commented-out blocks to uncomment.
 - One time-zone setting: the Terraform template sets `billing_source_timezone` from `time_zone` (which also drives the schedules) instead of a hard-coded `"America/Los_Angeles"`.
 - Net cost is read from `vw_gcp_billing_export_daily_summary.total_net_cost` everywhere (savings view, Dev query, examples), and never re-defined.
 - Incremental billing load (`01_get_billing_data.sqlx`): the high-water mark is now exclusive, the run metadata matches the loaded window, and each incremental run reloads the last export partition to pick up rows that land after midnight UTC.
@@ -49,6 +49,6 @@ Every release section lists **Added / Changed / Fixed / Removed** and ends with 
    ```
 2. **Full refresh once:** run the Dataform workflow once with "Run with full refresh". Older run logs store the high-water mark as inclusive, and a full refresh rebuilds every table under the new incremental logic.
 3. **Schedules:** Terraform deployments now run daily at 03:00 in `time_zone`. If you trigger runs yourself (CI/CD, Data Transfer Service), set both cron values to `null` in your `.tfvars` file before `terraform apply`. If you deploy the anomaly alerting toolkit, schedule its daily trigger after the pipeline run.
-4. **Recommendations / Azure:** if you used either without setting `enable_recommendations: "true"` / `enable_azure: "true"`, set it now. They are off otherwise.
+4. **Recommendations / Azure:** if you used either without setting `enable_recommendations: "true"` / `enable_azure: "true"` (or, with Terraform, relied on the old `enable_recommendations = true` default), set it explicitly now. They are off otherwise.
 5. **Time zone:** usage dates now follow `time_zone`. If your `time_zone` isn't `America/Los_Angeles`, the next `terraform apply` switches usage dates from Pacific time to `time_zone`. Run a full refresh afterwards, or set `time_zone = "America/Los_Angeles"` to keep the previous behavior.
 6. **Net cost:** if you changed the net cost definition, retrain any model trained on `total_net_cost` (for example the alerting toolkit's ARIMA model) and fully refresh `project_daily_spend`.

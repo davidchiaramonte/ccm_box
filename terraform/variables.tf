@@ -126,9 +126,9 @@ variable "azure_advisor_table_name" {
 }
 
 variable "enable_recommendations" {
-  description = "Flag to enable or disable processing of recommendations"
+  description = "Optional: build the recommendation tables and views from the Recommender BigQuery export. Off by default; nothing else in the pipeline depends on it. Set to true only if the export is set up (see recommendations_table_name / recommendations_project_id / recommendations_dataset_name)."
   type        = bool
-  default     = true
+  default     = false
 }
 
 variable "enable_azure" {
