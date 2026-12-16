@@ -63,9 +63,15 @@ AS (
   )
   SELECT
     h.*,
-    STARTS_WITH(h.sku_description, 'Commitment v1:') AS is_resource_cud_fee,
+    -- Resource fee: "Commitment v1: ...", or the older "Commitment: <family> Core|Ram running in ..." naming (C2)
+    (STARTS_WITH(h.sku_description, 'Commitment v1:')
+     OR REGEXP_CONTAINS(h.sku_description, r'(?i)^Commitment: .+ (Core|Ram) running in ')) AS is_resource_cud_fee,
     IF(h.service = 'Compute Engine',
-       REGEXP_EXTRACT(h.sku_description, r'^(?:Commitment v1: )?([A-Z][0-9]+[A-Z]?)\b'), NULL) AS cud_series,
+       COALESCE(REGEXP_EXTRACT(h.sku_description, r'^(?:Commitment v1: )?([A-Z][0-9]+[A-Z]?)\b'),
+                IF(REGEXP_CONTAINS(h.sku_description, r'^Commitment v1: (Cpu|Ram) in '), 'N1', NULL),
+                -- C2 SKUs have no series prefix ("Compute optimized Core running in ...")
+                IF(REGEXP_CONTAINS(h.sku_description, r'(?i)^(?:Commitment: )?Compute optimized (Core|Ram) running in '), 'C2', NULL)),
+       NULL) AS cud_series,
     CASE
       WHEN h.service != 'Compute Engine' THEN NULL
       WHEN REGEXP_CONTAINS(LOWER(h.sku_description), r'\b(core|cpu)\b') THEN 'Core'
@@ -74,8 +80,9 @@ AS (
     (h.service = 'Compute Engine'
      AND NOT STARTS_WITH(h.sku_description, 'Commitment')
      AND NOT REGEXP_CONTAINS(LOWER(h.sku_description), r'spot|preemptible|extended|sole tenancy|licens')
-     AND REGEXP_CONTAINS(h.sku_description, r'^[A-Z][0-9]+[A-Z]? ')
-     AND REGEXP_CONTAINS(LOWER(h.sku_description), r'instance (core|ram)|custom instance (core|ram)')
+     AND (   (REGEXP_CONTAINS(h.sku_description, r'^[A-Z][0-9]+[A-Z]? ')
+              AND REGEXP_CONTAINS(LOWER(h.sku_description), r'instance (core|ram)|custom instance (core|ram)'))
+          OR REGEXP_CONTAINS(h.sku_description, r'(?i)^Compute optimized (Core|Ram) running in '))
      AND h.pricing_unit IN ('hour', 'gibibyte hour')) AS is_cud_eligible_usage
   FROM hourly AS h
 );
