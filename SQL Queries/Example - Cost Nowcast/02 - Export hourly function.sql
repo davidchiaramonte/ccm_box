@@ -24,8 +24,9 @@
 
    Also classifies resource-CUD fee SKUs ("Commitment v1: ...") and CUD-eligible Compute Engine
    core/RAM usage into commitment buckets (machine series x Core/Ram x region).
-   [REVIEW REQUIRED - K6] Net cost = cost + ALL credits; tax rows are excluded. This differs from the CCM
-   toolkit's total_net_cost (only some credit types); align it once one definition is settled.
+   [REVIEW REQUIRED - K6] Net cost = cost + all credits except promotions; tax rows are excluded. This matches
+   the CCM toolkit's total_net_cost (definitions/output/03_reporting_view.sqlx). If you change that
+   definition, change other_credits below the same way.
    [REVIEW REQUIRED - K3] Bucket parsing relies on SKU description wording (e.g. "N2D AMD Instance Core
    running in ..."). Spot/preemptible, extended memory and sole-tenancy SKUs are excluded.
    ===================================================================================== */
@@ -49,7 +50,7 @@ AS (
       SUM((SELECT IFNULL(SUM(c.amount), 0) FROM UNNEST(credits) AS c
            WHERE c.type = 'COMMITTED_USAGE_DISCOUNT'))      AS resource_cud_credits,
       SUM((SELECT IFNULL(SUM(c.amount), 0) FROM UNNEST(credits) AS c
-           WHERE IFNULL(c.type, '') != 'COMMITTED_USAGE_DISCOUNT')) AS other_credits,
+           WHERE IFNULL(c.type, '') NOT IN ('COMMITTED_USAGE_DISCOUNT', 'PROMOTION'))) AS other_credits,  -- K6
       MIN(export_time)                                      AS first_export_time,
       MAX(export_time)                                      AS last_export_time
     FROM `{{STANDARD_EXPORT}}`

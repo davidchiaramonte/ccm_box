@@ -31,7 +31,9 @@ defaultAssertionDataset: "<same_dataset_id>" # assertions can live in another da
 vars:
   # --- General Settings ---
   log_table_name: "billing_process"
-  default_start_date: "2024-08-01" # Set a safe default for full refreshes # TODO: set to rolling 5 quarters with JS
+  # Earliest usage date loaded by a full refresh. Use at least 13 months of history so forecasts and anomaly
+  # models can see yearly seasonality; 24 months is recommended if your export goes back that far.
+  default_start_date: "2024-08-01"
 
   # --- Step 0: Initialize Pipeline ---
   init_process_name: "GCP Billing Export daily ingest"

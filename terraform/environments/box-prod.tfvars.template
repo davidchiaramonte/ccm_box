@@ -1,0 +1,50 @@
+# =============================================================================
+# BOX PRODUCTION VARIABLES. Box-specific: do NOT copy to the open-source toolkit.
+# Copy to prod.tfvars (git-ignored) and fill in the remaining "TODO Box" values.
+# Billing export details are from the Box calibration workbook (2026-12-16).
+# =============================================================================
+
+project_id             = "your-production-project-id" # TODO Box: project that hosts the CCM toolkit
+environment            = "pd"                 # pd for production
+instance_id            = ""                   # Limit 12 characters! Can be left blank.
+                                              # Set instance_id for each of multiple billing accounts. If only handling one billing export, leave it blank.
+region                 = "us-central1"        # Primary production region
+location               = "US"                 # Multi-regional BigQuery location - must be same for each instance_id to support unioning in a MV
+
+# --- Scheduling & time zone: the only lines to edit to change or turn off scheduling ---
+# Dataform compiles from Git and runs the pipeline daily on this schedule (in time_zone).
+# To turn scheduling off (for example if you trigger runs from CI/CD or BigQuery Data Transfer
+# Service), set BOTH cron values to null. To change the time, edit the cron values.
+time_zone                       = "America/Los_Angeles" # The one time-zone setting: schedules and usage dates (changing it needs a full refresh)
+dataform_release_cron_schedule  = "45 2 * * *"          # Compile from Git at 02:45 (null = off)
+dataform_workflow_cron_schedule = "0 3 * * *"           # Pipeline run at 03:00 (null = off)
+post_pipeline_procedures        = ["your-production-project-id.anomaly_detection.sp_run_daily_alerting"] # TODO Box: same project_id as above. Runs the daily alerts right after each pipeline run
+# stale_run_timeout_minutes     = 360  # Close a failed run left open after this long when job history isn't readable
+default_start_date              = "2024-12-01" # 24 months of history (the export goes back to 2018-11). Dry-run 01_get_billing_data before the first full refresh
+
+deletion_protection    = true                 # Safe default to protect production data
+
+# --- Source Billing Data Context ---
+raw_billing_project_id = "box-prod-pcloud-dwh-global"
+raw_billing_dataset_name = "gcp_billing"
+raw_billing_table_name   = "gcp_billing_export_v1_00CAC5_15E646_D9FCCE" # Standard usage cost export (billing account 00CAC5-15E646-D9FCCE)
+
+# --- Recommendations & Azure Configuration ---
+recommendations_table_name = "recommendations_export"
+raw_azure_table_name       = "azure_costs"
+raw_azure_dataset          = "azure_billing"
+azure_advisor_table_name   = "azure_advisor"
+enable_recommendations     = false #if false, can skip recommendations related config
+recommendations_project_id   = ""   # Blank = same project as the billing export
+recommendations_dataset_name = ""   # Blank = same dataset as the billing export
+recommendations_owner_mapping_table = "" # Optional project.dataset.table (project_id, owner_email, department_name)
+enable_azure               = false #if false, can skip azure related config
+
+# --- Git Repository Configuration (Optional) ---
+enable_dataform_repo         = true
+dataform_git_remote_url      = "git@github.com:your-org/ccm-toolkit.git" # TODO Box: Box's Git repository for this toolkit
+dataform_git_default_branch  = "production_release"
+dataform_git_host_public_key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl"
+# This is the correct git host public key for all github.com repositories.
+# Reference: https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints
+dataform_workspace_name      = "production-release"

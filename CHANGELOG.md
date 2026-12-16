@@ -25,11 +25,13 @@ Every release section lists **Added / Changed / Fixed / Removed** and ends with 
 - `SQL Queries/` examples: Metadata Enrichment and Cost Nowcast (not part of the pipeline).
 - Run status in `billing_process`: new columns `process_status` (`RUNNING`, `SUCCEEDED`, `FAILED`) and `failed_step` (the Dataform action that failed, when known). Failed runs record `FAILED at <step>: <error>` in `process_msg`.
 - Terraform variable `stale_run_timeout_minutes` (default 360; `workflow_settings.yaml`: `stale_run_timeout_minutes`), see Fixed.
+- Terraform variable `default_start_date` (default `2024-08-01`, the previous hard-coded value): the earliest usage date loaded by a full refresh. Use at least 13 months of history so forecasts and anomaly models can see yearly seasonality; 24 months is recommended if your export goes back that far.
 
 ### Changed
 - **Recommendations and Azure are off unless `enable_recommendations` / `enable_azure` is exactly `"true"`.** Previously a missing setting turned them on. The Terraform variable `enable_recommendations` now also defaults to `false` (it was `true`). The non-Terraform `workflow_settings_template.yaml` now has commented-out blocks to uncomment.
 - One time-zone setting: the Terraform template sets `billing_source_timezone` from `time_zone` (which also drives the schedules) instead of a hard-coded `"America/Los_Angeles"`.
 - Net cost is read from `vw_gcp_billing_export_daily_summary.total_net_cost` everywhere (savings view, Dev query, examples), and never re-defined.
+- **Net cost definition (breaking):** `total_net_cost` is now cost + all credits except promotions (`total_cost + total_credits - total_promotion`). The previous definition, `total_cost + total_fcud_legacy - total_promotion`, subtracted the (negative) promotion amounts, which added them on top of cost, and left out resource-based CUDs, fee utilization offsets, SUDs and negotiated discounts. Promotions stay out of net cost because large one-off credits can push daily net cost to about zero and distort forecasts and anomaly alerts; they remain available in `total_promotion`. The Cost Nowcast example uses the same definition.
 - Incremental billing load (`01_get_billing_data.sqlx`): the high-water mark is now exclusive, the run metadata matches the loaded window, and each incremental run reloads the last export partition to pick up rows that land after midnight UTC.
 
 ### Fixed
@@ -40,6 +42,7 @@ Every release section lists **Added / Changed / Fixed / Removed** and ends with 
 - `gcp_billing_recommendations`: the sign of `impact_cost_nanos` now matches `impact_cost_unit`; recommendations with no target resources are no longer dropped; removed a duplicate `CASE` branch.
 - `cron_schedule` was hard-coded to `null`, so Terraform deployments never ran on a schedule.
 - The Azure Advisor declaration used `raw_azure_table_name` instead of `azure_advisor_table_name`.
+- The billing export source view had a hard-coded partition filter (`2024-08-01`), so a `default_start_date` earlier than that silently loaded less history. The filter now follows `default_start_date`.
 
 ### Removed
 - Organization-specific label and tag columns in the label, project-label and tag tables. Add your own keys in `03_build_labels.sqlx`, `03_build_project_labels.sqlx` and `03_build_tags.sqlx`.
@@ -56,5 +59,5 @@ Every release section lists **Added / Changed / Fixed / Removed** and ends with 
 3. **Schedules:** Terraform deployments now run daily at 03:00 in `time_zone`. If you trigger runs yourself (CI/CD, Data Transfer Service), set both cron values to `null` in your `.tfvars` file before `terraform apply`. If you deploy the anomaly alerting toolkit, schedule its daily trigger after the pipeline run.
 4. **Recommendations / Azure:** if you used either without setting `enable_recommendations: "true"` / `enable_azure: "true"` (or, with Terraform, relied on the old `enable_recommendations = true` default), set it explicitly now. They are off otherwise.
 5. **Time zone:** usage dates now follow `time_zone`. If your `time_zone` isn't `America/Los_Angeles`, the next `terraform apply` switches usage dates from Pacific time to `time_zone`. Run a full refresh afterwards, or set `time_zone = "America/Los_Angeles"` to keep the previous behavior.
-6. **Net cost:** if you changed the net cost definition, retrain any model trained on `total_net_cost` (for example the alerting toolkit's ARIMA model) and fully refresh `project_daily_spend`.
+6. **Net cost:** the definition changed (see Changed). Run a full refresh of `project_daily_spend` (it stores `total_net_cost`) and retrain any model trained on `total_net_cost` (for example the alerting toolkit's ARIMA model). Dashboards and reports that show net cost will show lower values from the next run. If you need the previous numbers for a transition period, compare with `total_cost + total_fcud_legacy - total_promotion` from `gcp_billing_export_daily_summary`.
 7. **Run status:** the next run adds `process_status` and `failed_step` to `billing_process` (older rows stay NULL). With Terraform, `terraform apply` grants the Dataform service account BigQuery User (for `bigquery.jobs.list`), which lets a failed run be closed right away; without it, a failed run is closed after `stale_run_timeout_minutes`. If a run is stuck open today, the first run of this version closes it once it is older than that timeout (or close it by hand with the `UPDATE` in the halt message). Queries that treat `process_end_time IS NOT NULL` as success should use `process_status = 'SUCCEEDED'`.

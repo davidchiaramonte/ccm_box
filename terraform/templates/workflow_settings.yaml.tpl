@@ -23,7 +23,8 @@ defaultLocation: "${location}"
 vars:
   # --- General Settings ---
   log_table_name: "billing_process"
-  default_start_date: "2024-08-01"
+  # Earliest usage date loaded by a full refresh (Terraform: default_start_date). At least 13 months, 24 recommended.
+  default_start_date: "${default_start_date}"
 
   # --- Step 0: Initialize Pipeline ---
   init_process_name: "GCP Billing Export daily ingest"

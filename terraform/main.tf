@@ -69,6 +69,7 @@ resource "null_resource" "workflow_settings" {
       billing_source_timezone    = var.time_zone # one time-zone setting for schedules and usage dates
       post_pipeline_procedures   = join(",", var.post_pipeline_procedures)
       stale_run_timeout_minutes  = var.stale_run_timeout_minutes
+      default_start_date         = var.default_start_date
     })
   }
 

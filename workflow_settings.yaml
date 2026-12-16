@@ -23,6 +23,7 @@ defaultLocation: "US"
 vars:
   # --- General Settings ---
   log_table_name: "billing_process"
+  # Earliest usage date loaded by a full refresh (Terraform: default_start_date). At least 13 months, 24 recommended.
   default_start_date: "2024-08-01"
 
   # --- Step 0: Initialize Pipeline ---

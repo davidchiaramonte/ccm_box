@@ -54,8 +54,8 @@ These instructions assume your organization is already [exporting its billing da
    1. Add a default (target) BigQuery project/dataset for Dataform's output tables and views
    1. Configure raw_billing_dataset, raw_billing_project and raw_billing_table_name with the location of your GCP billing export table setup via https://cloud.google.com/billing/docs/how-to/export-data-bigquery
 1. Check the compiled version of full refresh for step 01_get_billing_data to estimate the cost of an initial load via dry run
-   1. Adjust default_start_date in workflow_settings.yaml as needed, it will be used for full refreshes.
-1. Check the default definition of "net cost" in the [03_reporting_view.sqlx](definitions/output/03_reporting_view.sqlx) file. All downstream use of net cost will leverage this definition. Alter it to conform to your organization's desire.
+   1. Adjust default_start_date in workflow_settings.yaml as needed (with Terraform: the `default_start_date` variable), it will be used for full refreshes. Use at least 13 months of history so forecasts and anomaly models can see yearly seasonality; 24 months is recommended if your export goes back that far.
+1. Check the default definition of "net cost" in the [03_reporting_view.sqlx](definitions/output/03_reporting_view.sqlx) file: cost plus all credits except promotions, excluding invoice-level rows such as tax. All downstream use of net cost will leverage this definition. Alter it to conform to your organization's desire.
 1. Update [03_build_labels.sqlx](definitions/output/03_build_labels.sqlx) to pivot your organization's label keys. This is done by changing the existing "WHERE" clause references to match your label keys. Add additional select clause references with the same format to pivot as many label keys as necessary. Do the same in the project labels and tags. System labels ought to be generic across GCP and can likely remain unchanged.
 1. [Gmerril to revise this] Do something with the init tag
 

@@ -78,6 +78,16 @@ variable "stale_run_timeout_minutes" {
   }
 }
 
+variable "default_start_date" {
+  description = "Earliest usage date (YYYY-MM-DD) that a full refresh loads (workflow_settings.yaml: default_start_date). Use at least 13 months of history so forecasts and anomaly models can see yearly seasonality; 24 months is recommended if your billing export goes back that far. An earlier date means a larger (more expensive) full refresh: dry-run 01_get_billing_data first."
+  type        = string
+  default     = "2024-08-01"
+  validation {
+    condition     = can(regex("^[0-9]{4}-[0-9]{2}-[0-9]{2}$", var.default_start_date))
+    error_message = "default_start_date must be a date in YYYY-MM-DD format."
+  }
+}
+
 variable "raw_billing_project_id" {
   description = "The external GCP Project ID where the raw billing export table is hosted (needed to grant Dataform read access)"
   type        = string

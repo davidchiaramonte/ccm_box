@@ -35,10 +35,15 @@ config {
 }
 
 select daily.*
-  -- Upstream definition, intentionally kept: which credits to include (and how promotion credits interact
-  -- with cost) is under review with the toolkit maintainer. Change it only here.
+  -- Net cost = cost + all credits except promotions. Credit amounts are negative, so total_credits - total_promotion
+  --   is every credit (resource and spend-based CUDs, fee utilization offsets, SUDs, negotiated discounts,
+  --   free tier, subscription benefits, ...) except promotional credits. Promotions are left out because large
+  --   one-off credits (for example migration credits) can push daily net cost to about zero and distort trends,
+  --   forecasts and anomaly alerts. Promotions stay available separately in total_promotion.
+  --   (The previous definition, total_cost + total_fcud_legacy - total_promotion, subtracted the negative
+  --   promotion amounts, which added them on top of cost, and left out resource CUDs and most other credits.)
   , case when service_description != 'Invoice' then
-  (total_cost+total_fcud_legacy-total_promotion)
+  (total_cost + total_credits - total_promotion)
   else 0 end as total_net_cost
   , case when service_description in (
     'Marketplace',

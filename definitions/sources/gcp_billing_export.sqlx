@@ -26,5 +26,6 @@ SELECT
     *, _PARTITIONTIME as PARTITIONTIME, _PARTITIONDATE as PARTITIONDATE
 FROM
     `${dataform.projectConfig.vars.raw_billing_project}.${dataform.projectConfig.vars.raw_billing_dataset}.${dataform.projectConfig.vars.raw_billing_table_name}`
--- TODO: update hardcoded value to relative date calc (rolling 5 quarters)
-WHERE TIMESTAMP_TRUNC(_PARTITIONTIME, DAY) >= '2024-08-01'
+-- Partition filter follows default_start_date. Export partitions are by export date (UTC), which is never before
+-- the usage date, so one day of margin covers usage dates in any time zone.
+WHERE TIMESTAMP_TRUNC(_PARTITIONTIME, DAY) >= TIMESTAMP_SUB(TIMESTAMP('${dataform.projectConfig.vars.default_start_date}'), INTERVAL 1 DAY)
