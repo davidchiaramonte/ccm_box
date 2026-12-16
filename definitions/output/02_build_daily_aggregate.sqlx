@@ -203,7 +203,9 @@ post_operations {
         UPDATE ${ref(dataform.projectConfig.vars.log_table_name)}
         SET
           process_end_time = CURRENT_TIMESTAMP(),
-          process_msg = @@error.message
+          process_status = 'FAILED',
+          failed_step = '${dataform.projectConfig.vars.daily_summary_table_name}',
+          process_msg = CONCAT('FAILED at ${dataform.projectConfig.vars.daily_summary_table_name}: ', @@error.message)
         WHERE
           process_id = (SELECT MAX(process_id) FROM ${ref(dataform.projectConfig.vars.log_table_name)} WHERE process_end_time IS NULL);
         

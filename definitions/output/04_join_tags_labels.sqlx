@@ -128,7 +128,7 @@ post_operations {
   SET
     records_added = v_records_added,
     max_dest_date = v_max_dest_date,
-    process_end_time = CURRENT_TIMESTAMP(),
+    -- process_end_time / process_status are set by 99_end_pipeline once project_daily_spend has finished too
     process_msg = CASE WHEN v_is_incremental
       THEN 'Step 3, 4 Complete: Updated daily aggregate with all tags and labels table.'
       ELSE 'Step 3, 4 Complete: FULL REFRESH of daily aggregate with all tags and labels table.'
@@ -143,7 +143,9 @@ post_operations {
         UPDATE ${ref(dataform.projectConfig.vars.log_table_name)}
         SET
           process_end_time = CURRENT_TIMESTAMP(),
-          process_msg = @@error.message
+          process_status = 'FAILED',
+          failed_step = '${dataform.projectConfig.vars.daily_left_joined_table_name}',
+          process_msg = CONCAT('FAILED at ${dataform.projectConfig.vars.daily_left_joined_table_name}: ', @@error.message)
         WHERE
           process_id = (SELECT MAX(process_id) FROM `${dataform.projectConfig.vars.gcp_project_id}.${dataform.projectConfig.vars.gcp_dataset_id}.${dataform.projectConfig.vars.log_table_name}` WHERE process_end_time IS NULL);
         

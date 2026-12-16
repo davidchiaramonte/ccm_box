@@ -57,6 +57,9 @@ vars:
   billing_source_timezone: "${billing_source_timezone}"
   # Optional: comma-separated project.dataset.procedure list to CALL after the pipeline finishes (blank = none)
   post_pipeline_procedures: "${post_pipeline_procedures}"
+  # Run lock: minutes after which a run left open in the log is closed as FAILED when BigQuery job history
+  # can't be read (otherwise it is closed as soon as its Dataform run has stopped)
+  stale_run_timeout_minutes: "${stale_run_timeout_minutes}"
   
   # --- Step 2: Build Daily Aggregate Summary Table ---
   daily_summary_table_name: "gcp_billing_export_daily_summary"

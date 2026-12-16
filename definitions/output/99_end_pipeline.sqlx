@@ -1,7 +1,11 @@
+-- Marks the run as finished (SUCCEEDED) once every step has completed: the joined daily table (step 04)
+-- and project_daily_spend, which runs in parallel and feeds the anomaly alerts. Until then the log row
+-- stays open, so project_daily_spend always finds the active run (step 04 used to close it early).
 config {
   type: "operations",
   dependencies: [
-    dataform.projectConfig.vars.daily_left_joined_table_name
+    dataform.projectConfig.vars.daily_left_joined_table_name,
+    "project_daily_spend"
   ]
 }
 
@@ -16,7 +20,8 @@ BEGIN
     );
 
   UPDATE ${ref(dataform.projectConfig.vars.log_table_name)}
-    SET process_end_time = CURRENT_TIMESTAMP()
+    SET process_end_time = CURRENT_TIMESTAMP(),
+        process_status = 'SUCCEEDED'
       WHERE
         process_id = v_process_row_id;
 
@@ -25,7 +30,9 @@ BEGIN
         UPDATE ${ref(dataform.projectConfig.vars.log_table_name)}
         SET
           process_end_time = CURRENT_TIMESTAMP(),
-          process_msg = @@error.message
+          process_status = 'FAILED',
+          failed_step = '99_end_pipeline',
+          process_msg = CONCAT('FAILED at 99_end_pipeline: ', @@error.message)
         WHERE
           process_id = (SELECT MAX(process_id) FROM ${ref(dataform.projectConfig.vars.log_table_name)} WHERE process_end_time IS NULL);
 

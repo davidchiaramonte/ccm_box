@@ -17,6 +17,7 @@ time_zone                       = "America/Los_Angeles" # The one time-zone sett
 dataform_release_cron_schedule  = "45 2 * * *"          # Compile from Git at 02:45 (null = off)
 dataform_workflow_cron_schedule = "0 3 * * *"           # Pipeline run at 03:00 (null = off)
 # post_pipeline_procedures      = ["my-project.my_dataset.my_procedure"] # Optional: CALLed right after each pipeline run
+# stale_run_timeout_minutes     = 360  # Close a failed run left open after this long when job history isn't readable
 
 deletion_protection    = false                # Set to false in dev for clean teardowns
 

@@ -68,6 +68,16 @@ variable "post_pipeline_procedures" {
   default     = []
 }
 
+variable "stale_run_timeout_minutes" {
+  description = "Run lock: a run left open in the billing_process log (failed or cancelled without closing it) is closed as FAILED by the next run as soon as its Dataform run has stopped, using BigQuery job history. When job history can't be read, it is closed once it is older than this many minutes. Keep it above your longest full-refresh run."
+  type        = number
+  default     = 360
+  validation {
+    condition     = var.stale_run_timeout_minutes >= 30
+    error_message = "stale_run_timeout_minutes must be at least 30."
+  }
+}
+
 variable "raw_billing_project_id" {
   description = "The external GCP Project ID where the raw billing export table is hosted (needed to grant Dataform read access)"
   type        = string

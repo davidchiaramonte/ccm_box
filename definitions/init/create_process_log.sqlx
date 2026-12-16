@@ -30,15 +30,22 @@ ${ref(dataform.projectConfig.vars.log_table_name)}
   process_id INT64, -- no parallel processing support, batch only
   process_name STRING,
   process_start_time TIMESTAMP,
-  process_end_time TIMESTAMP, -- only set to NON NULL if job completed successfully, this column is populated by the final step.
+  process_end_time TIMESTAMP, -- set when the run ends: by the final step on success, by a step's error handler, or by the next run's 00_init_pipeline when a failed run left it open
   process_msg STRING,
   source_table STRING, -- source table for raw gcp export partitioned by _PARTITIONTIME
   dest_table STRING, -- dest table for repartitioned and flattened gcp export
   records_added INT64,
   max_source_date DATE, -- used as the "bookmark" for incremental loads to the base table
   usage_dates_processed ARRAY<DATE>, -- used to track which usage_start_time partitioned to process for downstream aggregates
-  max_dest_date DATE
+  max_dest_date DATE,
+  process_status STRING, -- RUNNING, SUCCEEDED or FAILED (NULL on rows written before this column existed)
+  failed_step STRING -- Dataform action that failed (FAILED runs), when known
 );
+
+-- Upgrade existing log tables (no-op on new installs)
+ALTER TABLE ${ref(dataform.projectConfig.vars.log_table_name)}
+  ADD COLUMN IF NOT EXISTS process_status STRING OPTIONS (description = 'RUNNING, SUCCEEDED or FAILED. NULL on rows written before this column existed'),
+  ADD COLUMN IF NOT EXISTS failed_step STRING OPTIONS (description = 'Dataform action that failed (FAILED runs), when known');
 
 CREATE TABLE IF NOT EXISTS ${ref("geo_region_mapping")} 
 (

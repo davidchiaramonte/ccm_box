@@ -17,7 +17,10 @@ resource "google_project_iam_member" "dataform_roles" {
     "roles/bigquery.dataEditor",
     "roles/bigquery.jobUser",
     "roles/secretmanager.secretAccessor",
-    "roles/bigquery.connectionUser"
+    "roles/bigquery.connectionUser",
+    # bigquery.jobs.list: lets 00_init_pipeline read its own job history to close a failed run right away
+    # (failed step + error message) instead of waiting for stale_run_timeout_minutes
+    "roles/bigquery.user"
   ])
   project = var.project_id
   role    = each.value

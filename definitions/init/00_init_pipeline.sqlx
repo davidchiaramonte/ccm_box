@@ -15,6 +15,16 @@
 */
 
 -- This script runs pre-flight checks and logs the start of the pipeline.
+--
+-- Run lock: a log row with process_end_time IS NULL is a run in progress, and a new run halts while one
+-- exists. A run that fails in a step without its own error handler (or is cancelled) used to leave that
+-- row open forever, blocking every later run. Step 1 below closes such abandoned runs as FAILED first:
+--   * when its Dataform run has stopped (no BigQuery job of that workflow invocation still running, and
+--     none for 5 minutes), recording the failed step and the error from the job history; or
+--   * when job history can't be read (missing bigquery.jobs.list, or the run used another identity),
+--     once it is older than stale_run_timeout_minutes (default 360).
+-- A run that is really still running keeps the lock. The next successful run reloads everything after
+-- the last successful run (see 01_get_billing_data), so a failed run leaves no gaps or duplicates.
 config {
   type: "operations",
   dependencies: [
@@ -23,22 +33,119 @@ config {
   ]
 }
 
+js {
+  const BQ = String.fromCharCode(96);  // backtick
+  const staleMinutes = parseInt(dataform.projectConfig.vars.stale_run_timeout_minutes || "360", 10);
+  const jobsView = BQ + "region-" + String(dataform.projectConfig.defaultLocation || "US").toLowerCase() + BQ +
+    ".INFORMATION_SCHEMA.JOBS_BY_USER";
+}
+
 -- Use a BigQuery scripting block to manage pipeline state.
 BEGIN
-  DECLARE pending_processes INT64;
+  DECLARE v_invocation STRING;
+  DECLARE v_running INT64;
+  DECLARE v_last_job_end TIMESTAMP;
+  DECLARE v_failed_step STRING;
+  DECLARE v_error STRING;
+  DECLARE v_reason STRING;
+  DECLARE v_open_id INT64;
+  DECLARE v_open_start TIMESTAMP;
 
-  -- Step 1: Check for any active processes from previous runs.
-  SET pending_processes = (
-    SELECT COUNT(*)
+  -- Step 1: Close runs that ended (failed or cancelled) without closing their log row.
+  FOR open_run IN (
+    SELECT process_id, process_start_time, process_msg
     FROM ${ref(dataform.projectConfig.vars.log_table_name)}
     WHERE process_end_time IS NULL
-  );
-    
-  -- Step 2: If an active process is found, fail the run immediately.
+    ORDER BY process_id
+  ) DO
+    SET v_invocation = NULL;
+    SET v_running = NULL;
+    SET v_last_job_end = NULL;
+    SET v_failed_step = NULL;
+    SET v_error = NULL;
+    SET v_reason = NULL;
+
+    -- Job history of the run (best effort: needs bigquery.jobs.list on the project, e.g. BigQuery User).
+    BEGIN
+      -- The run's Dataform workflow invocation: the one whose 00_init_pipeline job inserted the row.
+      SET v_invocation = (
+        SELECT (SELECT l.value FROM UNNEST(j.labels) AS l WHERE l.key = 'dataform_workflow_execution_id')
+        FROM ${jobsView} AS j
+        WHERE j.creation_time BETWEEN TIMESTAMP_SUB(open_run.process_start_time, INTERVAL 10 MINUTE)
+                                  AND TIMESTAMP_ADD(open_run.process_start_time, INTERVAL 1 MINUTE)
+          AND j.parent_job_id IS NULL
+          AND EXISTS (SELECT 1 FROM UNNEST(j.labels) AS l
+                      WHERE l.key = 'dataform_workflow_execution_action_id_name' AND l.value = '00_init_pipeline')
+        ORDER BY ABS(TIMESTAMP_DIFF(j.creation_time, open_run.process_start_time, SECOND))
+        LIMIT 1
+      );
+
+      IF v_invocation IS NOT NULL THEN
+        -- Is anything of that invocation still running, and what failed first?
+        SET (v_running, v_last_job_end) = (
+          SELECT AS STRUCT COUNTIF(j.state != 'DONE'), MAX(j.end_time)
+          FROM ${jobsView} AS j
+          WHERE j.creation_time >= TIMESTAMP_SUB(open_run.process_start_time, INTERVAL 10 MINUTE)
+            AND EXISTS (SELECT 1 FROM UNNEST(j.labels) AS l
+                        WHERE l.key = 'dataform_workflow_execution_id' AND l.value = v_invocation)
+        );
+        SET (v_failed_step, v_error) = (
+          SELECT AS STRUCT
+            (SELECT l.value FROM UNNEST(j.labels) AS l WHERE l.key = 'dataform_workflow_execution_action_id_name'),
+            j.error_result.message
+          FROM ${jobsView} AS j
+          WHERE j.creation_time >= TIMESTAMP_SUB(open_run.process_start_time, INTERVAL 10 MINUTE)
+            AND j.error_result IS NOT NULL
+            AND EXISTS (SELECT 1 FROM UNNEST(j.labels) AS l
+                        WHERE l.key = 'dataform_workflow_execution_id' AND l.value = v_invocation)
+          ORDER BY j.creation_time
+          LIMIT 1
+        );
+      END IF;
+    EXCEPTION WHEN ERROR THEN
+      SET v_invocation = NULL;  -- job history not readable: fall back to the timeout below
+    END;
+
+    SET v_reason = CASE
+      WHEN v_invocation IS NOT NULL AND v_running = 0
+           AND IFNULL(v_last_job_end, open_run.process_start_time) < TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 5 MINUTE)
+        THEN FORMAT('its Dataform run %s has stopped', v_invocation)
+      WHEN v_invocation IS NULL
+           AND open_run.process_start_time < TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL ${staleMinutes} MINUTE)
+        THEN 'open for more than ${staleMinutes} minutes (stale_run_timeout_minutes)'
+    END;
+
+    IF v_reason IS NOT NULL THEN
+      UPDATE ${ref(dataform.projectConfig.vars.log_table_name)}
+      SET
+        process_end_time = CURRENT_TIMESTAMP(),
+        process_status = 'FAILED',
+        failed_step = v_failed_step,
+        process_msg = LEFT(FORMAT('FAILED%s: %s | Closed by the next run: %s. Last progress: %s',
+                                  IFNULL(CONCAT(' at ', v_failed_step), ''),
+                                  IFNULL(v_error, 'no error recorded (cancelled, or job history not available)'),
+                                  v_reason, IFNULL(open_run.process_msg, 'none')), 4000)
+      WHERE process_id = open_run.process_id;
+    END IF;
+  END FOR;
+
+  -- Step 2: If a run is still in progress, fail this run immediately.
   -- The RAISE statement is not caught by an EXCEPTION block, so it will
   -- correctly halt the Dataform execution.
-  IF pending_processes > 0 THEN
-    RAISE USING MESSAGE = 'An active process was found from a previous run. Halting execution.';
+  SET (v_open_id, v_open_start) = (
+    SELECT AS STRUCT process_id, process_start_time
+    FROM ${ref(dataform.projectConfig.vars.log_table_name)}
+    WHERE process_end_time IS NULL
+    ORDER BY process_id DESC
+    LIMIT 1
+  );
+  IF v_open_id IS NOT NULL THEN
+    RAISE USING MESSAGE = FORMAT(CONCAT(
+      'Run %d (started %t) is still in progress. Halting execution. If it is not actually running, it is closed ',
+      'automatically once its Dataform run has stopped (or after ${staleMinutes} minutes when job history is not ',
+      "readable). To close it now: UPDATE %s SET process_end_time = CURRENT_TIMESTAMP(), process_status = 'FAILED', ",
+      "process_msg = 'Closed manually' WHERE process_id = %d"),
+      v_open_id, v_open_start, '${ref(dataform.projectConfig.vars.log_table_name)}', v_open_id);
   ELSE
     -- Step 3: No active process found, so we can safely start a new run by
     -- inserting a single new row for this entire pipeline execution.
@@ -48,7 +155,8 @@ BEGIN
       process_start_time,
       process_msg,
       source_table,
-      dest_table
+      dest_table,
+      process_status
     )
     VALUES
       (
@@ -57,8 +165,8 @@ BEGIN
         CURRENT_TIMESTAMP(),
         'Starting new pipeline run.',
         '${dataform.projectConfig.vars.source_view_name}',
-        '${dataform.projectConfig.vars.dest_table_name}' --TODO: add full path to tables
+        '${dataform.projectConfig.vars.dest_table_name}', --TODO: add full path to tables
+        'RUNNING'
       );
   END IF;
 END
-
