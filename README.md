@@ -1,4 +1,6 @@
 # Overview
+> **Deploying with an AI coding agent** (Claude Code, Antigravity, Gemini CLI, Codex, Cursor)? Point it at [`AGENTS.md`](AGENTS.md). The skills in `.agents/skills/` run read-only preflight checks, write a deployment summary and show the Terraform plan, and stop for your approval before changing anything.
+
 A SQL-based data engineering pipeline sourcing GCP Billing and Recommendations export table(s) in BigQuery to produce reporting-friendly summary tables from one or more billing accounts. Can be orchestrated 100% with Dataform scheduled Workflow/Release configurations, or call Dataform API to execute compilation and invocation via Composer/airflow, Cloud Run, Workflows, etc.
 
 Output tables are designed to improve the analytics experience by reducing query costs and speeding up slow analysis, unlocking many queries unattainable by accounts with high activity. Also includes optional add-ons of anomaly detection with BQML, cloud run function to orchestrate alerting of anomalies to slack, email, etc with AI generated next steps, plus a suite of Looker Studio report templates. Core deployment in any FinOps related PSO project, but also useful outside the context of PSO.
@@ -102,9 +104,9 @@ We use Terraform to provision the Dataform repository, the required Service Acco
 1.  Navigate to the `terraform/` directory.
 2.  Copy the environment template to create your active `.tfvars` file:
     ```bash
-    cp environments/nonprod.tfvars.template environments/nonprod.tfvars
+    cp environments/nonprod.tfvars.template environments/np.tfvars
     ```
-3.  Configure the variables inside `environments/nonprod.tfvars`:
+3.  Configure the variables inside `environments/np.tfvars`:
     ```hcl
     project_id             = "your-gcp-project-id"
     environment            = "np" # np for non-prod, pd for prod
@@ -124,18 +126,22 @@ We use Terraform to provision the Dataform repository, the required Service Acco
     dataform_git_remote_url     = "git@github.com:your-org/ccm-toolkit.git"
     ```
 
-#### Step 2: Run Terraform Apply
-Execute the apply command pointing to your environment-specific variables:
+#### Step 2: Plan, review and apply
+Plan against your environment's variables, review every change, then apply exactly that plan:
 ```bash
 cd terraform
 terraform init
-terraform apply -var-file=environments/nonprod.tfvars
+terraform plan -var-file=environments/np.tfvars -out=np.tfplan
+terraform apply np.tfplan
 ```
 This will create:
-*   The BigQuery dataset `ccm_toolkit_<instance_id>` (e.g., `ccm_toolkit_account1`).
-*   The Dataform Service Account (`gsvc-ccm-dataform-<environment>`) with appropriate BigQuery roles.
-*   The GCP Dataform Repository connected to your Git remote.
-*   An SSH Keypair in Secret Manager for secure Git mirroring.
+*   The BigQuery dataset `ccm_toolkit` (`ccm_toolkit_<instance_id>` when `instance_id` is set, e.g., `ccm_toolkit_account1`).
+*   The pipeline service account `gsvc-ccm-toolkit[-<instance_id>]` with its BigQuery roles, and BigQuery Data Viewer on the billing export project (unless `manage_external_iam = false`).
+*   The Dataform repository `ccm-dataform-repository[-<instance_id>]` connected to your Git remote, with a release config (daily compile) and a workflow config (daily run).
+*   An SSH key pair, with the private key in Secret Manager (`ccm-dataform-git-ssh-key[-<instance_id>]`).
+*   `workflow_settings.yaml` at the repository root (a local file you push in Phase 2).
+
+For a shared or production deployment, keep the Terraform state in a GCS bucket (see `.agents/skills/ccm-core-deploy/references/manual-steps.md`).
 
 ### Step 3: Retrieve the Deploy Key
 After a successful apply, Terraform will output the public SSH deploy key. Copy this string from your terminal:
@@ -157,11 +163,11 @@ Now we link GCP Dataform to your Git provider and configure the pipeline paramet
 5.  **CRITICAL**: Check **"Allow write access"** (Dataform needs write access to push workspace changes back to your branch).
 
 #### Step 2: Configure `workflow_settings.yaml`
-1. The terraform apply will create a workflow_settings.yaml automatically (based on the variable settings in the tfvars file for the environment)! Simply commit and push that new file to the remote Git repository:
+1. `terraform apply` writes `workflow_settings.yaml` from the tfvars. Commit it and push it to the branch Dataform compiles from (`dataform_git_default_branch`). That branch must already exist and contain the pipeline code, and each deployment that shares a repository needs its own branch:
     ```bash
     git add workflow_settings.yaml
-    git commit -m "Configure Dataform workflow settings for environment"
-    git push origin main
+    git commit -m "Configure Dataform workflow settings for np"
+    git push origin HEAD:<dataform_git_default_branch>
     ```
 
 ---
@@ -169,11 +175,11 @@ Now we link GCP Dataform to your Git provider and configure the pipeline paramet
 ### Phase 3: First Execution
 
 1.  Open the **BigQuery -> Dataform** page in the Google Cloud Console.
-2.  Open your repository (e.g., `ccm-dataform-repository-np`).
-3.  Create or open a development workspace (e.g., `ccm-toolkit-oss-for-alert`).
-4.  Click **Pull from Remote** to pull the latest configurations you pushed in Phase 2.
-5.  Verify that the compilation status is **Green** (no compilation errors).
-6.  Click **Start Execution** and select **All Actions**.
-7.  Monitor the execution. Once completed, verify that the following tables have been successfully created and populated in your BigQuery output dataset (e.g., `gcp_billing_np`):
+2.  Open your repository (`ccm-dataform-repository[-<instance_id>]`).
+3.  Under **Release configurations**, open `ccm_core_release_config[_<instance_id>]`, compile it, and check that there are no compilation errors.
+4.  Click **Start execution** to run it (or wait for the daily schedule). The first run loads the export from `default_start_date`.
+5.  Runs started from a development workspace instead write to `<dataset>_<environment>` (for example `ccm_toolkit_np`), not to the output dataset.
+6.  Monitor the execution.
+7.  Once completed, verify that the following tables have been successfully created and populated in your BigQuery output dataset (`ccm_toolkit[_<instance_id>]`):
     *   `usage_partitioned_billing_export`
     *   `gcp_billing_export_daily_summary`

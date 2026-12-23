@@ -4,7 +4,7 @@ output "dataform_sa_email" {
 }
 
 output "dataform_git_public_deploy_key" {
-  description = "MANDATORY WORKSPACE ACTION: Copy this public key string and paste it as a Read-Only 'Deploy Key' inside your GitHub repository settings to unblock dataform sync!"
+  description = "Add this public key to the Git repository as a deploy key WITH WRITE ACCESS (GitHub: Settings > Deploy keys > Allow write access). Scheduled runs only read, but Dataform workspaces push commits back to the branch."
   value       = var.enable_dataform_repo && var.dataform_git_remote_url != "" ? tls_private_key.dataform_git_key[0].public_key_openssh : null
 }
 

@@ -1,6 +1,6 @@
 # =============================================================================
 # BOX PRODUCTION VARIABLES. Box-specific: do NOT copy to the open-source toolkit.
-# Copy to prod.tfvars (git-ignored) and fill in the remaining "TODO Box" values.
+# Copy to box-prod.tfvars (git-ignored) and fill in the remaining "TODO Box" values.
 # Billing export details are from the Box calibration workbook (2026-12-16).
 # =============================================================================
 
@@ -28,6 +28,7 @@ deletion_protection    = true                 # Safe default to protect producti
 raw_billing_project_id = "box-prod-pcloud-dwh-global"
 raw_billing_dataset_name = "gcp_billing"
 raw_billing_table_name   = "gcp_billing_export_v1_00CAC5_15E646_D9FCCE" # Standard usage cost export (billing account 00CAC5-15E646-D9FCCE)
+manage_external_iam      = true # TODO Box: false if the deployer can't change IAM on box-prod-pcloud-dwh-global; a Box admin then grants roles/bigquery.dataViewer on gcp_billing to gsvc-ccm-toolkit@<project>
 
 # --- Recommendations & Azure Configuration ---
 recommendations_table_name = "recommendations_export"

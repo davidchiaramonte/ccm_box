@@ -26,6 +26,7 @@ deletion_protection    = false                # Set to false in dev for clean te
 raw_billing_project_id = "your-raw-billing-project-id"
 raw_billing_dataset_name = "your_raw_billing_dataset"
 raw_billing_table_name   = "gcp_billing_export_v1_XXXXXX_XXXXXX_XXXXXX"
+manage_external_iam      = true # false = an administrator grants roles/bigquery.dataViewer on the billing export to the pipeline service account
 
 # --- Recommendations & Azure Configuration ---
 recommendations_table_name = "recommendations_export"

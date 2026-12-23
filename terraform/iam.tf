@@ -35,24 +35,37 @@ resource "google_service_account_iam_member" "dataform_agent_impersonation" {
     "roles/iam.serviceAccountTokenCreator",
     "roles/iam.serviceAccountUser"
   ])
-  role   = each.value
-  member = "serviceAccount:service-${local.project_number}@gcp-sa-dataform.iam.gserviceaccount.com"
+  role = each.value
+  # The service identity is service-<project number>@gcp-sa-dataform.iam.gserviceaccount.com. Referencing it
+  # makes sure the agent exists before the grant, which matters in a new project.
+  member = "serviceAccount:${google_project_service_identity.dataform_agent.email}"
 }
 
 # 4. External Project Data Access Permissions
-# Grants Dataform SA access to read raw billing export in the source project
+# Grants Dataform SA access to read raw billing export in the source project.
+# Skipped when manage_external_iam = false (an administrator grants roles/bigquery.dataViewer instead).
 resource "google_project_iam_member" "dataform_source_billing_read" {
+  count   = var.manage_external_iam ? 1 : 0
   project = var.raw_billing_project_id
   role    = "roles/bigquery.dataViewer"
   member  = google_service_account.dataform.member
 }
 
+moved {
+  from = google_project_iam_member.dataform_source_billing_read
+  to   = google_project_iam_member.dataform_source_billing_read[0]
+}
+
 # 5. IAM Propagation Wait
-# Forces a 30-second pause after SA creation to prevent GaiID 404 race conditions during API binding
+# Forces a 30-second pause after the service account and its grants exist (GaiID 404 races, and the
+# Dataform agent's grants must have propagated before the repository and workflows use them)
 resource "time_sleep" "wait_for_dataform_iam" {
   create_duration = "30s"
 
   depends_on = [
-    google_service_account.dataform
+    google_service_account.dataform,
+    google_project_iam_member.dataform_roles,
+    google_service_account_iam_member.dataform_agent_impersonation,
+    google_secret_manager_secret_iam_member.dataform_agent_secret_access,
   ]
 }

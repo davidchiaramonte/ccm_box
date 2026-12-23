@@ -1,0 +1,47 @@
+# Deployment profile: Box
+
+> [!IMPORTANT]
+> Box-specific. This file lives only in the Box fork (`ccm_box`) and must not go into the open-source toolkit. Values here are proposals: confirm each one with the user before using it, and never treat this file as approval to act.
+
+**Start from:** `terraform/environments/box-prod.tfvars.template`. Copy it to `terraform/environments/box-prod.tfvars`; `*.tfvars` is git-ignored. Use `box-prod` as the file stem for the skills' files (`box-prod.summary.md`, `box-prod.tfplan`).
+
+**Environment:** `pd` (production). Box's earlier testing ran in a Google sandbox, not in a Box project.
+
+## Known values
+
+| Setting | Box value | Source and notes |
+| :--- | :--- | :--- |
+| `environment` / `instance_id` | `pd` / `""` | One billing account, so the dataset is `ccm_toolkit` and the service account `gsvc-ccm-toolkit` |
+| `region` / `location` | `us-central1` / `US` | The billing export dataset is in `US` (confirm with preflight) |
+| `raw_billing_project_id` | `box-prod-pcloud-dwh-global` | Box's billing data warehouse project |
+| `raw_billing_dataset_name` | `gcp_billing` | |
+| `raw_billing_table_name` | `gcp_billing_export_v1_00CAC5_15E646_D9FCCE` | **Standard** usage cost export for billing account `00CAC5-15E646-D9FCCE`. Chosen in the calibration workbook (2026-12-16) because it's fewer bytes than the detailed export. The detailed export in the same dataset is used separately by the alerting toolkit's utilization module |
+| `default_start_date` | `2024-12-01` | 24 months, agreed 2026-12-16. 13 months was Box's minimum; the export goes back to 2018-11. Dry-run the first full refresh (preflight) and tell the user the size |
+| `time_zone` | `America/Los_Angeles` | |
+| Schedules | compile `45 2 * * *`, run `0 3 * * *` | 02:45 and 03:00 Pacific |
+| `post_pipeline_procedures` | `["<project>.anomaly_detection.sp_run_daily_alerting"]` | Daily anomaly alerts right after each run (tracker B8). Fill in the project. Until the alerting toolkit is deployed, the hook logs `FAILED` in `process_msg` without failing the run |
+| `deletion_protection` | `true` | |
+| `dataform_git_default_branch` / `dataform_workspace_name` | `production_release` / `production-release` | |
+| `dataform_git_host_public_key` | github.com ed25519 key (in the template) | Confirm the fingerprint against GitHub's published fingerprints |
+
+## Open items (ask; don't guess)
+
+| Item | What's needed | Tracker |
+| :--- | :--- | :--- |
+| Target project | `project_id`: the Box project that hosts the toolkit (still `your-production-project-id` in the template, which Terraform rejects) | — |
+| Git repository | `dataform_git_remote_url`: Box's copy of this repository (the template has a placeholder that Terraform rejects). Someone with admin rights adds the deploy key with write access | — |
+| Recommender export | Box has a Recommender export. Ask where it lives, then set `enable_recommendations = true`, `recommendations_project_id`, `recommendations_dataset_name` and, optionally, `recommendations_owner_mapping_table` (for example `<project>.anomaly_detection.project_owner_mapping` once alerting is deployed) | B2 |
+| IAM on the billing project | Can the deployer set IAM on `box-prod-pcloud-dwh-global`? If not: `manage_external_iam = false`, and a Box admin grants `roles/bigquery.dataViewer` on dataset `gcp_billing` to `gsvc-ccm-toolkit@<project>.iam.gserviceaccount.com` before the first run | — |
+| Query cost limit | Does Box want a BigQuery cost cap for the full refresh? | Q7 |
+| Code version | Pull the latest `ccm_box` before deploying | B1 |
+
+## Decisions and reasons
+
+- **Net cost = cost + all credits except promotions.** Based on Box's credits report (402 days: all credits except promotions came to 71% of gross, and never below 63% on any day). Agreed with Box and the toolkit maintainer on 2026-12-16. See `.agents/skills/ccm-core-context/references/decisions.md`.
+- **Standard export for this pipeline.** It has fewer bytes to read every day. Per-resource cost (utilization views) comes from the detailed export in the alerting toolkit.
+- **24 months of history.** Enough for yearly seasonality with margin. The export has more history, but an earlier start makes every full refresh larger.
+- **Daily alerts are triggered by this pipeline.** That's the post-pipeline hook, not a fixed time, so alerts go out as soon as fresh data lands. The alerting toolkit's `daily_alert_schedule` is `null` for Box.
+
+## After this deploy
+
+Deploy the anomaly alerting toolkit (`ccm_box_alerting`) in the **same project**. It has its own Box profile with Slack, utilization and IAM details.

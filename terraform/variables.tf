@@ -5,29 +5,48 @@
 variable "project_id" {
   description = "The target GCP Project ID where Dataform is provisioned"
   type        = string
+  validation {
+    condition     = can(regex("^([a-z0-9.-]+:)?[a-z][a-z0-9-]{4,28}[a-z0-9]$", var.project_id)) && !can(regex("(?i:^your[-_]|change[-_]?me)|TODO|XXXXXX|YYYYYY", var.project_id))
+    error_message = "project_id must be a real project ID (6-30 lowercase letters, digits or hyphens); it looks like a placeholder or is malformed."
+  }
 }
 
 variable "environment" {
   description = "The environment suffix (e.g., np for non-prod, pd for prod)"
   type        = string
+  validation {
+    condition     = can(regex("^[a-z][a-z0-9]{0,7}$", var.environment))
+    error_message = "environment must be 1-8 lowercase letters or digits, starting with a letter (for example np or pd)."
+  }
 }
 
 variable "instance_id" {
-  description = "The unique identifier for this pipeline instance. It will be used as the suffix for the BigQuery dataset (ccm_toolkit_<instance_id>) and other resources to ensure uniqueness."
+  description = "Required. Suffix that keeps pipeline instances apart, one per billing export: dataset ccm_toolkit_<instance_id>, service account gsvc-ccm-toolkit-<instance_id> and so on. Use \"\" when there's one billing export. It used to default to \"np\": a deployment that never set it must now set instance_id = \"np\" to keep its resource names."
   type        = string
-  default     = "np"
+  validation {
+    condition     = can(regex("^[a-z0-9_]{0,12}$", var.instance_id))
+    error_message = "instance_id must be at most 12 lowercase letters, digits or underscores (blank is allowed)."
+  }
 }
 
 variable "region" {
   description = "The primary region for Dataform repository"
   type        = string
   default     = "us-central1"
+  validation {
+    condition     = can(regex("^[a-z]+-[a-z]+[0-9]+$", var.region))
+    error_message = "region must be a Google Cloud region such as us-central1."
+  }
 }
 
 variable "location" {
-  description = "The location for the BigQuery billing dataset"
+  description = "The location for the BigQuery billing dataset. Must be the same location as the billing export dataset."
   type        = string
   default     = "US"
+  validation {
+    condition     = can(regex("^(US|EU|[a-z]+-[a-z]+[0-9]+)$", var.location))
+    error_message = "location must be US, EU or a region such as us-central1."
+  }
 }
 
 variable "deletion_protection" {
@@ -46,6 +65,10 @@ variable "time_zone" {
   description = "Customer time zone (IANA name): the ONE time-zone setting. Used for the Dataform schedules and for usage dates in the pipeline tables (written to workflow_settings.yaml as billing_source_timezone). Changing it on an existing deployment requires a full refresh."
   type        = string
   default     = "America/Los_Angeles"
+  validation {
+    condition     = can(regex("^(UTC|[A-Za-z]+(/[A-Za-z0-9_+-]+)+)$", var.time_zone))
+    error_message = "time_zone must be an IANA time zone name such as America/Los_Angeles, or UTC."
+  }
 }
 
 variable "dataform_release_cron_schedule" {
@@ -53,6 +76,10 @@ variable "dataform_release_cron_schedule" {
   type        = string
   default     = "45 2 * * *" # 02:45 local, 15 minutes before the pipeline run
   nullable    = true
+  validation {
+    condition     = var.dataform_release_cron_schedule == null || can(regex("^\\S+( \\S+){4}$", var.dataform_release_cron_schedule))
+    error_message = "dataform_release_cron_schedule must be null or a 5-field cron expression such as \"45 2 * * *\"."
+  }
 }
 
 variable "dataform_workflow_cron_schedule" {
@@ -60,12 +87,20 @@ variable "dataform_workflow_cron_schedule" {
   type        = string
   default     = "0 3 * * *" # 03:00 local. Billing export partitions are final by then (they settle 1-3 hours after midnight UTC) for time zones in the Americas.
   nullable    = true
+  validation {
+    condition     = var.dataform_workflow_cron_schedule == null || can(regex("^\\S+( \\S+){4}$", var.dataform_workflow_cron_schedule))
+    error_message = "dataform_workflow_cron_schedule must be null or a 5-field cron expression such as \"0 3 * * *\"."
+  }
 }
 
 variable "post_pipeline_procedures" {
   description = "Optional list of fully-qualified BigQuery procedures (project.dataset.procedure, no arguments) to CALL, in order, as soon as the pipeline finishes. Empty = nothing runs. The Dataform service account needs permission to run them."
   type        = list(string)
   default     = []
+  validation {
+    condition     = alltrue([for p in var.post_pipeline_procedures : can(regex("^([a-z0-9.-]+:)?[a-z][a-z0-9-]{4,28}[a-z0-9]\\.[A-Za-z0-9_]+\\.[A-Za-z0-9_]+$", p)) && !can(regex("(?i:^your[-_]|change[-_]?me)|TODO", p))])
+    error_message = "Each post_pipeline_procedures entry must be a real project.dataset.procedure (no placeholders)."
+  }
 }
 
 variable "stale_run_timeout_minutes" {
@@ -91,16 +126,34 @@ variable "default_start_date" {
 variable "raw_billing_project_id" {
   description = "The external GCP Project ID where the raw billing export table is hosted (needed to grant Dataform read access)"
   type        = string
+  validation {
+    condition     = can(regex("^([a-z0-9.-]+:)?[a-z][a-z0-9-]{4,28}[a-z0-9]$", var.raw_billing_project_id)) && !can(regex("(?i:^your[-_]|change[-_]?me)|TODO|XXXXXX|YYYYYY", var.raw_billing_project_id))
+    error_message = "raw_billing_project_id must be a real project ID; it looks like a placeholder or is malformed."
+  }
 }
 
 variable "raw_billing_dataset_name" {
   description = "The external BigQuery dataset name containing raw billing exports (used for compilation overrides)"
   type        = string
+  validation {
+    condition     = can(regex("^[A-Za-z0-9_]+$", var.raw_billing_dataset_name)) && length(var.raw_billing_dataset_name) <= 1024 && !can(regex("(?i:^your[-_]|change[-_]?me)|TODO", var.raw_billing_dataset_name))
+    error_message = "raw_billing_dataset_name must be a real BigQuery dataset name; it looks like a placeholder or is malformed."
+  }
 }
 
 variable "raw_billing_table_name" {
   description = "The external BigQuery table name containing raw billing exports (used for compilation overrides)"
   type        = string
+  validation {
+    condition     = length(var.raw_billing_table_name) > 0 && !can(regex("(?i:^your[-_]|change[-_]?me)|TODO|XXXXXX|YYYYYY", var.raw_billing_table_name))
+    error_message = "raw_billing_table_name must be the real export table name (for example gcp_billing_export_v1_<billing account>); it looks like a placeholder."
+  }
+}
+
+variable "manage_external_iam" {
+  description = "Grant the pipeline service account BigQuery Data Viewer on raw_billing_project_id (a project outside project_id). Set to false when an administrator grants it instead (roles/bigquery.dataViewer on the billing export dataset or project), for example when the deployer can't change IAM on the billing project."
+  type        = bool
+  default     = true
 }
 
 variable "recommendations_table_name" {
@@ -164,7 +217,11 @@ variable "enable_azure" {
 variable "dataform_git_remote_url" {
   description = "The Git remote repository URL (e.g., git@github.com:org/repo.git). Required when enable_dataform_repo is true."
   type        = string
-  default     = "" 
+  default     = ""
+  validation {
+    condition     = !can(regex("(?i:your-org|change[-_]?me)|TODO", var.dataform_git_remote_url))
+    error_message = "dataform_git_remote_url looks like a placeholder; set the SSH URL of your repository."
+  }
 }
 
 variable "dataform_git_default_branch" {
@@ -190,14 +247,14 @@ variable "dataform_workspace_name" {
 ################################
 
 variable "GIT_DATAFORM_SSH_PRIVATE_KEY" {
-  description = "Optional: Github/Git private SSH key for Dataform remote repository (Sensitive)"
+  description = "Unused: Terraform generates the Dataform deploy key. Kept so older tfvars files still load; leave unset."
   type        = string
   default     = ""
   sensitive   = true
 }
 
 variable "REPO_PUBLIC_SSH_KEY" {
-  description = "Optional: Public SSH Key associated with the Git remote repository (Sensitive)"
+  description = "Unused: Terraform generates the Dataform deploy key. Kept so older tfvars files still load; leave unset."
   type        = string
   default     = ""
   sensitive   = true

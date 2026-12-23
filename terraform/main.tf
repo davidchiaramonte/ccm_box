@@ -1,4 +1,6 @@
 terraform {
+  required_version = ">= 1.3.0"
+
   required_providers {
     google = {
       source  = "hashicorp/google"
@@ -246,12 +248,35 @@ resource "null_resource" "dataform_workspace_bootstrap" {
   }
 
   provisioner "local-exec" {
+    # Optional development workspace. Creating it needs Git access, so on a first apply it usually fails until the
+    # deploy key (an output of this apply) is added to the Git host. Scheduled and API-triggered runs don't need it,
+    # so a failure only prints a warning instead of failing the apply.
     command = <<EOT
-      TOKEN="$${GOOGLE_OAUTH_ACCESS_TOKEN:-$(/usr/bin/gcloud auth print-access-token)}"
-      curl -s -X POST \
+      TOKEN="$${GOOGLE_OAUTH_ACCESS_TOKEN:-$(gcloud auth print-access-token)}"
+      CODE=$(curl -sS -o /dev/null -w '%%{http_code}' -X POST \
         -H "Authorization: Bearer $TOKEN" \
         -H "Content-Type: application/json" \
-        "https://dataform.googleapis.com/v1beta1/${self.triggers.repo_id}/workspaces?workspaceId=${self.triggers.workspace_name}"
+        "https://dataform.googleapis.com/v1beta1/${self.triggers.repo_id}/workspaces?workspaceId=${self.triggers.workspace_name}")
+      if [ "$CODE" = "200" ]; then
+        echo "Created the Dataform development workspace ${self.triggers.workspace_name}."
+      elif [ "$CODE" = "409" ]; then
+        echo "The Dataform development workspace ${self.triggers.workspace_name} already exists."
+      else
+        echo "WARNING: the Dataform development workspace ${self.triggers.workspace_name} was not created (HTTP $CODE), usually because the Git deploy key hasn't been added yet. It's optional: scheduled and API-triggered runs don't use it. After adding the deploy key, create it in the console (BigQuery > Dataform > repository > Create workspace) or run: terraform apply -replace='null_resource.dataform_workspace_bootstrap[0]' -var-file=<your tfvars>"
+      fi
+    EOT
+  }
+
+  # The Dataform API won't delete a repository that still has workspaces, even with deletion_policy = "FORCE"
+  # (that only covers compilation results and workflow invocations). So on destroy, delete this workspace first.
+  # Uncommitted changes in it are lost. Workspaces created by hand must be deleted by hand before a destroy.
+  provisioner "local-exec" {
+    when       = destroy
+    on_failure = continue
+    command    = <<EOT
+      TOKEN="$${GOOGLE_OAUTH_ACCESS_TOKEN:-$(gcloud auth print-access-token)}"
+      curl -sS -o /dev/null -X DELETE -H "Authorization: Bearer $TOKEN" \
+        "https://dataform.googleapis.com/v1beta1/${self.triggers.repo_id}/workspaces/${self.triggers.workspace_name}" || true
     EOT
   }
 
