@@ -28,5 +28,6 @@ description: Diagnoses and fixes problems with the Cloud Cost Management (CCM) t
 | `post_pipeline_procedures` shows FAILED in `process_msg` | Procedure missing (alerting not deployed yet) or no permission | Post-pipeline hook |
 | `check_exports.py`: "no live standard billing export found" | Export off, moved, or in a project the search didn't cover | Exports |
 | Recommender export run FAILED: "User does not have required permission 'recommender.resources.export'" | Organization grant for the export's service account not made yet | Exports |
+| Recommender transfer `disabled`, export months old | Turned off, or its owner's credentials stopped working: move it to a service account and re-enable it | Exports |
 | Two transfers write to one dataset; or only `insights_export` | Duplicate exports; or no recommendations in the organization yet | Exports |
 | Terraform: 409 on `recommender_export`, or 403 on organization IAM | Dataset exists outside this state; deployer can't change organization IAM | Terraform |

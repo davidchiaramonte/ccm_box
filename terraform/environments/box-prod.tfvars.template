@@ -42,6 +42,8 @@ recommendations_owner_mapping_table = "" # Optional project.dataset.table (proje
 enable_azure               = false #if false, can skip azure related config
 
 # --- Optional: create the organization's Recommender export (only when check_exports.py finds none to reuse) ---
+# Box: leave this off. Box's export is already in gcp_billing (transfer recommender-bq-datatransfer, being re-enabled),
+# so recommendations_* stay blank; turn on enable_recommendations once check_exports.py shows it live.
 # create_recommender_export             = false # true: dataset, service account and daily transfer (terraform/recommender_export.tf)
 # organization_id                       = ""    # Numeric organization ID (check_exports.py prints it)
 # recommender_export_project_id         = ""    # Blank = project_id

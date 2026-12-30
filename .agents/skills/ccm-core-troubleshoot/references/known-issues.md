@@ -142,6 +142,14 @@ Names below use `<p>` for the project, `<ds>` for the output dataset (`ccm_toolk
 
 **A run stays `PENDING` for a day: "Transfer deferred due to source data not being available".** Normal. Each run exports one date, and the service waits until that date's data is ready, about 2 days after it. A run for today is rescheduled to about a day later.
 
+**A Recommender transfer is disabled** (`check_exports.py`: `disabled`, newest data weeks or months old; the console shows no next run).
+- **Cause.** Someone turned it off, or, more often, the Data Transfer Service disabled it after its owner's credentials stopped working (the person who created it left or lost access).
+- **Fix** (a change, by whoever can manage the transfer; ask first). Don't create a second export: fix this one.
+  1. Move it to a service account in the transfer's project: `bq update --transfer_config --update_credentials --service_account_name=<name>@<project>.iam.gserviceaccount.com projects/<project>/locations/<location>/transferConfigs/<id>`. The service account needs Recommender Exporter on the organization, BigQuery Data Editor on the dataset and BigQuery Job User on the project. Whoever runs the command needs permission to act as it.
+  2. Re-enable it: BigQuery → Data transfers → the transfer → Enable transfer.
+  3. Each day's data lands about two days later. Every day is a full snapshot, so the gap doesn't affect current recommendations; Schedule backfill can fill recent days (dates after the organization opted in).
+- The pipeline reads the same dataset again as soon as it's fresh. Switch on `enable_recommendations` then, if it was off.
+
 **Two transfers write to one dataset.** `check_exports.py` warns: they overwrite each other's tables. Keep one; delete the other in BigQuery → Data transfers (a change; ask first, and check who owns it).
 
 **Only `insights_export`, no `recommendations_export`.** The export runs, but the organization had no recommendations at its last run (common in new or small organizations: some recommenders need weeks of usage). Keep `enable_recommendations = false`; the verify skill shows when `recommendations_export` appears.

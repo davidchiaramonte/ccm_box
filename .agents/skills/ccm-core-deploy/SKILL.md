@@ -97,16 +97,17 @@ Leave `GIT_DATAFORM_SSH_PRIVATE_KEY` and `REPO_PUBLIC_SSH_KEY` unset (unused). T
 
 ### The Recommender export
 
-The recommendation tables read the organization's Recommender export (`recommendations_export`, written daily by a BigQuery Data Transfer Service transfer). From `check_exports.py`'s Next step, offer the user three choices:
+The recommendation tables read the organization's Recommender export (`recommendations_export`, written daily by a BigQuery Data Transfer Service transfer). From `check_exports.py`'s Next step, offer the user these choices:
 
-1. **Use an existing export.** The one `check_exports.py` found, or one the user names (`project.dataset`, in the same `location`). Set `recommendations_project_id` and `recommendations_dataset_name`. `enable_recommendations = true` once `recommendations_export` has data; the pipeline's service account needs BigQuery Data Viewer on that dataset (an admin grant when it's outside `raw_billing_project_id`: `references/iam-and-apis.md`).
-2. **Create one** at a known endpoint, with this repository's Terraform (`terraform/recommender_export.tf`). Only when discovery found none to reuse: a second export duplicates the data, and two transfers into one dataset overwrite each other. Settle:
+1. **Fix a stopped export.** When `check_exports.py` says the organization's export has stopped (its transfer is disabled or failing), it gets fixed where it is. Never create a second export beside it. A transfer that stops by itself has usually lost its owner's credentials: move it to a service account, then re-enable it (ccm-core-troubleshoot, Exports). Whoever owns the transfer makes that change, often outside this deployment. Then continue as in choice 2 once it's live again.
+2. **Use an existing export.** The one `check_exports.py` found, or one the user names (`project.dataset`, in the same `location`). Set `recommendations_project_id` and `recommendations_dataset_name`. `enable_recommendations = true` once `recommendations_export` has data; the pipeline's service account needs BigQuery Data Viewer on that dataset (an admin grant when it's outside `raw_billing_project_id`: `references/iam-and-apis.md`).
+3. **Create one** at a known endpoint, with this repository's Terraform (`terraform/recommender_export.tf`). Only when discovery found none to reuse or fix: a second export duplicates the data, and two transfers into one dataset overwrite each other. Settle:
    - `create_recommender_export = true`, `organization_id` (from `check_exports.py`).
    - Where: `recommender_export_project_id` (default `project_id`), `recommender_export_dataset` (default `recommender_export`; it must not exist yet), and the location, which must equal `location` (leave `recommender_export_location` blank).
    - Who grants Recommender Exporter on the organization to the export's service account (`gsvc-ccm-rec-exp[-<instance_id>]`): Terraform with `manage_org_iam = true`, only if `check_exports.py` says this account can (an organization-level IAM change, so a separate yes); otherwise an organization admin, after the apply (`manage_org_iam = false`). Until the grant, the export's runs fail.
    - Savings at negotiated prices instead of list prices (`recommender_export_negotiated_prices`, default `false`): more grants (`references/iam-and-apis.md`). Ask; don't assume.
    - Keep `enable_recommendations = false`. The first data arrives about 2 days after the transfer is created, with no earlier history; the verify skill says when to switch it on (phase 2).
-3. **Skip.** `enable_recommendations = false`; nothing else in the pipeline depends on it.
+4. **Skip.** `enable_recommendations = false`; nothing else in the pipeline depends on it.
 
 Write the tfvars file, then rerun the preflight with `--var-file` until there are no `FAIL`s.
 
