@@ -1,6 +1,6 @@
 ---
 name: ccm-core-troubleshoot
-description: Diagnoses and fixes problems with the Cloud Cost Management (CCM) toolkit (failed or stuck Dataform runs, the billing_process run lock, compilation and Git errors, permission and location errors, missing or duplicate data, Terraform apply errors). Use when a CCM run fails, data is missing or stale, verify reports FAIL, or Terraform errors while deploying this repository.
+description: Diagnoses and fixes problems with the Cloud Cost Management (CCM) toolkit (failed or stuck Dataform runs, the billing_process run lock, compilation and Git errors, permission and location errors, missing or duplicate data, missing or stale billing and Recommender exports, Recommender export runs failing, Terraform apply errors). Use when a CCM run fails, data is missing or stale, verify or check_exports reports FAIL, or Terraform errors while deploying this repository.
 ---
 
 # Troubleshoot the CCM toolkit
@@ -26,3 +26,7 @@ description: Diagnoses and fixes problems with the Cloud Cost Management (CCM) t
 | Terraform: "SERVICE_DISABLED" / "has not been used in project" | API just turned on, or Cloud Resource Manager off | Terraform |
 | Terraform: workspace bootstrap curl fails, or "gcloud: not found" | Token or gcloud not available to the local-exec step | Terraform |
 | `post_pipeline_procedures` shows FAILED in `process_msg` | Procedure missing (alerting not deployed yet) or no permission | Post-pipeline hook |
+| `check_exports.py`: "no live standard billing export found" | Export off, moved, or in a project the search didn't cover | Exports |
+| Recommender export run FAILED: "User does not have required permission 'recommender.resources.export'" | Organization grant for the export's service account not made yet | Exports |
+| Two transfers write to one dataset; or only `insights_export` | Duplicate exports; or no recommendations in the organization yet | Exports |
+| Terraform: 409 on `recommender_export`, or 403 on organization IAM | Dataset exists outside this state; deployer can't change organization IAM | Terraform |

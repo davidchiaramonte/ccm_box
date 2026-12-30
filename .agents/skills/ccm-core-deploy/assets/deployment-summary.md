@@ -23,9 +23,13 @@
 | Setting | Value | Source |
 | :--- | :--- | :--- |
 | Billing export | `<project.dataset.table>` (standard or detailed, `<location>`, partitions `<first>` → `<last>`) | preflight |
+| Other exports found | `<live ones not used, and stale leftovers, or none>` | check_exports |
 | History loaded (`default_start_date`) | `<date>`: about `<n>` months | |
 | First run / full refresh reads | up to `<bytes>` (about `$<cost>` at on-demand list price) | preflight dry run |
-| Recommender export | `<table>` / not used | |
+| Recommender export | Existing `<project.dataset>` / new (below) / skipped | check_exports, user |
+
+<!-- Only when create_recommender_export = true. -->
+**New Recommender export:** dataset `<project>.<recommender_export_dataset>` in `<location>`, transfer "CCM Recommender export (organization `<org>`)" running daily as `gsvc-ccm-rec-exp[-<instance_id>]@<project>.iam.gserviceaccount.com`. One-time enrollment call before the plan (Stage 4). First data about 2 days after the apply, with no earlier history; `enable_recommendations` stays `false` until then (phase 2). Savings at `<list / negotiated>` prices.
 
 ## Schedule and hooks
 
@@ -52,12 +56,15 @@
 - Dataform repository `<ccm-dataform-repository…>`, release config, workflow config
 - Secret `<ccm-dataform-git-ssh-key…>` holding the generated private key
 - `workflow_settings.yaml` (local file, then pushed by you)
+- With `create_recommender_export = true`: the export dataset, the service account `gsvc-ccm-rec-exp…` (BigQuery Job User on the project, Data Editor on the export dataset), the Data Transfer API, and the transfer
 
 **IAM outside the target project:** needs a separate yes.
 
 | Grant | Principal | Made by |
 | :--- | :--- | :--- |
 | `roles/bigquery.dataViewer` on `<billing project or dataset>` | `<pipeline service account>` | Terraform (`manage_external_iam = true`) / admin `<name or team>` |
+| `roles/recommender.exporter` on organization `<org>` (new Recommender export only) | `<export service account>` | Terraform (`manage_org_iam = true`) / organization admin `<name or team>`, after the apply |
+| Negotiated prices only: custom role with `billing.resourceCosts.get` on the organization, `roles/billing.viewer` on billing account `<id>` | `<export service account>` | Terraform (`manage_org_iam = true`) / admins |
 
 **Deletion protection:** `<true/false>`
 
@@ -71,6 +78,8 @@ Things this deployment creates or relies on that `terraform destroy` doesn't rem
 | Git branch `<branch>` (if created for this deployment) | `<git host>` | `<user>` |
 | Deploy key `ccm-dataform-<env>` | `<git host>` | `<user>` |
 | Admin grant on the billing export (if `manage_external_iam = false`) | `<billing project or dataset>` | `<admin>` |
+| Organization grants for a new Recommender export (if `manage_org_iam = false`) | organization `<org>` (and billing account `<id>`) | `<organization admin>` |
+| Recommender data source enrollment (harmless to leave) | `<export project>` | you, Stage 4 |
 
 ## Rough monthly cost
 
@@ -87,6 +96,8 @@ Things this deployment creates or relies on that `terraform destroy` doesn't rem
 1. <Add the deploy key with write access.>
 2. <Approve pushing workflow_settings.yaml to <branch>.>
 3. <Admin grant on the billing export, if manage_external_iam = false.>
+4. <Organization admin grant for a new Recommender export, if manage_org_iam = false; then a run.>
+5. <About 2 days after a new Recommender export: verify, then switch on enable_recommendations.>
 
 ## Open questions
 

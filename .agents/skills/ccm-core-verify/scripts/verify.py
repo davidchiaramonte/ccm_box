@@ -3,8 +3,10 @@
 
 Checks the BigQuery dataset and tables, the billing_process run log (last runs,
 open runs, post-pipeline hook outcomes), data freshness, an optional
-reconciliation against the raw billing export, and the Dataform repository,
-release and workflow configs (schedules, last compilation, last runs).
+reconciliation against the raw billing export, the Recommender export (and, for
+one this deployment created, when to switch on enable_recommendations), the days
+of billing history, and the Dataform repository, release and workflow configs
+(schedules, last compilation, last runs).
 
 Nothing is created, changed or deleted. BigQuery jobs are small SELECTs; the
 reconciliation reads only the last few days of the export (see --reconcile-days).
@@ -65,6 +67,15 @@ def settings(args, report):
       "raw_billing": ".".join(str(values.get(k, "")) for k in
                               ("raw_billing_project_id", "raw_billing_dataset_name", "raw_billing_table_name")),
       "enable_recommendations": values.get("enable_recommendations", False),
+      "recommendations_project_id": values.get("recommendations_project_id", ""),
+      "recommendations_dataset_name": values.get("recommendations_dataset_name", ""),
+      "recommendations_table_name": values.get("recommendations_table_name", "recommendations_export"),
+      "create_recommender_export": values.get("create_recommender_export", False),
+      "recommender_export_project_id": values.get("recommender_export_project_id", ""),
+      "recommender_export_dataset": values.get("recommender_export_dataset", "recommender_export"),
+      "manage_org_iam": values.get("manage_org_iam", False),
+      "raw_billing_project_id": values.get("raw_billing_project_id", ""),
+      "raw_billing_dataset_name": values.get("raw_billing_dataset_name", ""),
       "enable_dataform_repo": values.get("enable_dataform_repo", True),
       "post_pipeline_procedures": values.get("post_pipeline_procedures", []),
       "dataset_id": "ccm_toolkit" + (f"_{inst.replace('-', '_')}" if inst else ""),
@@ -246,6 +257,107 @@ def check_reconcile(report, gcp, s, days):
              "Run a full refresh (ccm-core-troubleshoot: duplicates)." if dups else "")
 
 
+def check_recommender_export(report, gcp, s):
+  """The Recommender export the pipeline reads, and (for a new export) when to switch on enable_recommendations."""
+  area = "Recommender export"
+  creating = bool(s["create_recommender_export"])
+  if not (creating or s["enable_recommendations"]):
+    return
+  export_project = s["recommender_export_project_id"] or s["project_id"]
+  rp = s["recommendations_project_id"] or (export_project if creating else s["raw_billing_project_id"])
+  rd = s["recommendations_dataset_name"] or (s["recommender_export_dataset"] if creating else s["raw_billing_dataset_name"])
+  if not rp or not rd or g.looks_like_placeholder(rp):
+    report.add(area, "dataset", g.SKIP, "not set (pass --var-file)")
+    return
+  if creating:
+    try:
+      configs = [c for c in gcp.transfer_configs(export_project, s["location"], "6063d10f-0000-2c12-a706-f403045e6250")
+                 if c.get("destinationDatasetId") == s["recommender_export_dataset"]]
+    except g.ApiError as e:
+      configs = None
+      report.add(area, "transfer", g.WARN, "could not list transfers: " + g.describe_error(e))
+    if configs == []:
+      report.add(area, "transfer", g.FAIL, "not created",
+                 "Run the deploy skill's plan and apply, and check the apply output for the transfer's error.")
+    for c in configs or []:
+      try:
+        c = dict(c, **gcp.transfer_config(c["name"]))  # the list omits ownerInfo
+      except g.ApiError:
+        pass
+      try:
+        all_runs = gcp.transfer_runs(c["name"], limit=10)
+      except g.ApiError:
+        all_runs = []
+      runs = [r for r in all_runs if r.get("state") in ("SUCCEEDED", "FAILED", "CANCELLED")]
+      pending = any(r.get("state") in ("PENDING", "RUNNING") for r in all_runs)
+      last = max(runs, key=lambda r: r.get("endTime") or r.get("updateTime") or r.get("runTime") or "") if runs else {}
+      err = (last.get("errorStatus") or {}).get("message", "")
+      if last.get("state") == "FAILED" and not err:
+        try:
+          err = next(iter(gcp.transfer_errors(last["name"])[::-1]), "")
+        except g.ApiError:
+          pass
+      status = g.FAIL if last.get("state") == "FAILED" else g.PASS
+      report.add(area, "transfer", status,
+                 f"{c.get('displayName')}: runs as {(c.get('ownerInfo') or {}).get('email', 'unknown')}, "
+                 + (f"last finished run {last.get('state')} (for {last.get('runTime', '')[:10]})" if last else "no finished run yet")
+                 + (f": {err[:200]}" if err else "") + ("; a run is pending" if pending else ""),
+                 "See ccm-core-troubleshoot (Recommender export). A missing organization-level Recommender Exporter "
+                 "role is the usual cause." if status == g.FAIL else "")
+  try:
+    rows, _ = gcp.query(s["project_id"], f"""
+        SELECT table_name, MIN(partition_id) AS first_p, MAX(partition_id) AS last_p
+        FROM `{rp}.{rd}.INFORMATION_SCHEMA.PARTITIONS`
+        WHERE table_name IN ('recommendations_export', 'insights_export')
+          AND partition_id NOT IN ('__NULL__', '__UNPARTITIONED__') AND total_rows > 0
+        GROUP BY table_name""", location=s["location"])
+    parts = {r["table_name"]: r for r in rows}
+  except g.ApiError as e:
+    report.add(area, f"{rp}.{rd}", g.WARN, "could not read the export's partitions: " + g.describe_error(e))
+    return
+  rec, ins = parts.get("recommendations_export"), parts.get("insights_export")
+  have = "; ".join(f"{t} {r['first_p']} → {r['last_p']}" for t, r in sorted(parts.items())) or "no data yet"
+  if rec and s["enable_recommendations"]:
+    report.add(area, f"{rp}.{rd}", g.PASS, have)
+  elif rec:
+    report.add(area, f"{rp}.{rd}", g.WARN, have + ": recommendations_export has data and enable_recommendations is false",
+               "Phase 2: propose enable_recommendations = true to the user (plan, apply, push workflow_settings.yaml, "
+               "then a pipeline run).")
+  elif s["enable_recommendations"]:
+    report.add(area, f"{rp}.{rd}", g.FAIL, have + "; recommendations_export has no data",
+               "Set enable_recommendations = false until it has data (the recommendation steps need it).")
+  elif ins:
+    report.add(area, f"{rp}.{rd}", g.INFO, have + "; no recommendations_export yet: the organization had no "
+               "recommendations at the last export. Keep enable_recommendations = false and check again later.")
+  else:
+    report.add(area, f"{rp}.{rd}", g.INFO, have + ": the first data arrives about 2 days after the transfer is created")
+
+
+def check_billing_history(report, gcp, s):
+  """Days of data in the billing export: anomaly models want about 90 days, forecasts 13 months."""
+  area = "Billing export history"
+  if g.looks_like_placeholder(s["raw_billing"]) or s["raw_billing"].count(".") != 2 or ".." in s["raw_billing"]:
+    return
+  bp, bd, bt = s["raw_billing"].split(".")
+  try:
+    rows, _ = gcp.query(s["project_id"], f"""
+        SELECT MIN(partition_id) AS first_p FROM `{bp}.{bd}.INFORMATION_SCHEMA.PARTITIONS`
+        WHERE table_name = '{bt}' AND partition_id NOT IN ('__NULL__', '__UNPARTITIONED__')""", location=s["location"])
+    first = datetime.datetime.strptime(rows[0]["first_p"][:8], "%Y%m%d").date()
+  except (g.ApiError, IndexError, TypeError, ValueError) as e:
+    report.add(area, "days of data", g.SKIP, g.describe_error(e) if isinstance(e, g.ApiError) else "no partitions")
+    return
+  days = (g.today_utc() - first).days + 1
+  if days < 90:
+    report.add(area, "days of data", g.INFO, f"{days} days (since {first}): keep the alerting toolkit's daily anomaly "
+               f"alerts off until about 90 days, around {first + datetime.timedelta(days=90)}")
+  elif days < 396:
+    report.add(area, "days of data", g.PASS, f"{days} days (since {first}): enough for daily anomaly alerts; forecasts "
+               f"lack yearly seasonality until 13 months, around {first + datetime.timedelta(days=396)}")
+  else:
+    report.add(area, "days of data", g.PASS, f"{days} days (since {first})")
+
+
 def check_dataform(report, gcp, s):
   area = "Dataform"
   if not s["enable_dataform_repo"]:
@@ -371,6 +483,8 @@ def main():
     check_runs(report, gcp, s)
     check_freshness(report, gcp, s, args.freshness_days)
     check_reconcile(report, gcp, s, args.reconcile_days)
+  check_recommender_export(report, gcp, s)
+  check_billing_history(report, gcp, s)
   check_dataform(report, gcp, s)
   report.print_table()
   report.write_json(args.json_out, s)

@@ -39,6 +39,16 @@ recommendations_dataset_name = ""   # Blank = same dataset as the billing export
 recommendations_owner_mapping_table = "" # Optional project.dataset.table (project_id, owner_email, department_name)
 enable_azure               = false #if false, can skip azure related config
 
+# --- Optional: create the organization's Recommender export (only when check_exports.py finds none to reuse) ---
+# create_recommender_export             = false # true: dataset, service account and daily transfer (terraform/recommender_export.tf)
+# organization_id                       = ""    # Numeric organization ID (check_exports.py prints it)
+# recommender_export_project_id         = ""    # Blank = project_id
+# recommender_export_dataset            = "recommender_export" # Must not exist yet
+# manage_org_iam                        = false # true: Terraform grants Recommender Exporter on the organization (needs org IAM rights)
+# recommender_export_negotiated_prices  = false # true: savings at negotiated prices instead of list prices (more grants)
+# recommender_export_billing_account_id = ""    # XXXXXX-XXXXXX-XXXXXX, with negotiated prices
+# Keep enable_recommendations = false until the new export has data (about 2 days); the verify skill says when.
+
 # --- Git Repository Configuration (Optional) ---
 enable_dataform_repo         = true
 dataform_git_remote_url      = "git@github.com:your-org/ccm-toolkit.git"

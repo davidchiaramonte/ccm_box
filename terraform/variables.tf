@@ -163,13 +163,13 @@ variable "recommendations_table_name" {
 }
 
 variable "recommendations_project_id" {
-  description = "Project hosting the Recommender BigQuery export. Leave blank to use raw_billing_project_id. The Dataform service account needs BigQuery Data Viewer on this dataset."
+  description = "Project hosting the Recommender BigQuery export. Leave blank to use raw_billing_project_id, or the export this deployment creates (create_recommender_export). The Dataform service account needs BigQuery Data Viewer on this dataset."
   type        = string
   default     = ""
 }
 
 variable "recommendations_dataset_name" {
-  description = "Dataset hosting the Recommender BigQuery export. Leave blank to use raw_billing_dataset_name."
+  description = "Dataset hosting the Recommender BigQuery export. Leave blank to use raw_billing_dataset_name, or recommender_export_dataset when create_recommender_export = true."
   type        = string
   default     = ""
 }
@@ -199,7 +199,7 @@ variable "azure_advisor_table_name" {
 }
 
 variable "enable_recommendations" {
-  description = "Optional: build the recommendation tables and views from the Recommender BigQuery export. Off by default; nothing else in the pipeline depends on it. Set to true only if the export is set up (see recommendations_table_name / recommendations_project_id / recommendations_dataset_name)."
+  description = "Optional: build the recommendation tables and views from the Recommender BigQuery export. Off by default; nothing else in the pipeline depends on it. Set to true only once the export has data (recommendations_table_name / recommendations_project_id / recommendations_dataset_name, or the export from create_recommender_export, whose first data arrives about 2 days after it's created)."
   type        = bool
   default     = false
 }
@@ -208,6 +208,74 @@ variable "enable_azure" {
   description = "Flag to enable or disable processing of Azure costs"
   type        = bool
   default     = false
+}
+
+#########################################
+# RECOMMENDER EXPORT (OPTIONAL)          #
+#########################################
+
+variable "create_recommender_export" {
+  description = "Create the organization's Recommender export to BigQuery (terraform/recommender_export.tf): a dataset, a service account and a daily BigQuery Data Transfer Service transfer in recommender_export_project_id. Only when the deploy skill's check_exports.py finds no export to reuse: a second export duplicates the data. The first data arrives about 2 days after the transfer is created, with no earlier history, so keep enable_recommendations = false until then. With recommendations_project_id and recommendations_dataset_name blank, the pipeline reads this export."
+  type        = bool
+  default     = false
+}
+
+variable "organization_id" {
+  description = "Numeric ID of the organization whose recommendations and insights the export covers. Required when create_recommender_export = true (check_exports.py prints it)."
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.organization_id == "" || can(regex("^[0-9]{6,20}$", var.organization_id))
+    error_message = "organization_id must be the numeric organization ID, or blank."
+  }
+}
+
+variable "recommender_export_project_id" {
+  description = "Project for the Recommender export's dataset, transfer and service account. Blank = project_id."
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.recommender_export_project_id == "" || (can(regex("^[a-z][a-z0-9-]{4,28}[a-z0-9]$", var.recommender_export_project_id)) && !can(regex("(?i:^your[-_]|change[-_]?me)|TODO", var.recommender_export_project_id)))
+    error_message = "recommender_export_project_id must be blank or a real project ID."
+  }
+}
+
+variable "recommender_export_dataset" {
+  description = "Dataset the export writes to (recommendations_export, insights_export). Terraform creates it, and the apply fails if it already exists: never point a second transfer at an existing export."
+  type        = string
+  default     = "recommender_export"
+  validation {
+    condition     = can(regex("^[A-Za-z0-9_]+$", var.recommender_export_dataset)) && length(var.recommender_export_dataset) <= 1024
+    error_message = "recommender_export_dataset must be a BigQuery dataset name (letters, digits and underscores)."
+  }
+}
+
+variable "recommender_export_location" {
+  description = "BigQuery location of the export's dataset and transfer. Blank = location, which it must equal: the pipeline joins the export with its own tables."
+  type        = string
+  default     = ""
+}
+
+variable "manage_org_iam" {
+  description = "Let Terraform grant the Recommender export's service account its organization-level roles: Recommender Exporter, and with recommender_export_negotiated_prices a one-permission custom role (billing.resourceCosts.get) plus Billing Account Viewer on recommender_export_billing_account_id. Needs a deployer who can change organization (and billing account) IAM. When false, an administrator runs the commands in the recommender_export_admin_commands output; until then the export's runs fail."
+  type        = bool
+  default     = false
+}
+
+variable "recommender_export_negotiated_prices" {
+  description = "Report Recommender savings at your negotiated prices instead of list prices. The export's service account then also needs billing.resourceCosts.get on the projects (a custom organization role) and Billing Account Viewer on recommender_export_billing_account_id."
+  type        = bool
+  default     = false
+}
+
+variable "recommender_export_billing_account_id" {
+  description = "Billing account (XXXXXX-XXXXXX-XXXXXX) whose negotiated prices the export uses. Required when recommender_export_negotiated_prices = true."
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.recommender_export_billing_account_id == "" || can(regex("^[0-9A-F]{6}-[0-9A-F]{6}-[0-9A-F]{6}$", var.recommender_export_billing_account_id))
+    error_message = "recommender_export_billing_account_id must look like 012345-6789AB-CDEF01, or be blank."
+  }
 }
 
 #####################################

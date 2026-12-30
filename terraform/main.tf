@@ -60,8 +60,9 @@ resource "null_resource" "workflow_settings" {
       raw_billing_dataset        = var.raw_billing_dataset_name
       raw_billing_table_name     = var.raw_billing_table_name
       recommendations_table_name = var.recommendations_table_name
-      recommendations_project    = var.recommendations_project_id == "" ? var.raw_billing_project_id : var.recommendations_project_id
-      recommendations_dataset    = var.recommendations_dataset_name == "" ? var.raw_billing_dataset_name : var.recommendations_dataset_name
+      # Blank recommendations_* = the export this deployment creates (create_recommender_export), else the billing export's dataset
+      recommendations_project    = var.recommendations_project_id != "" ? var.recommendations_project_id : (var.create_recommender_export ? local.rec_export_project : var.raw_billing_project_id)
+      recommendations_dataset    = var.recommendations_dataset_name != "" ? var.recommendations_dataset_name : (var.create_recommender_export ? var.recommender_export_dataset : var.raw_billing_dataset_name)
       recommendations_owner_mapping_table = var.recommendations_owner_mapping_table
       raw_azure_table_name       = var.raw_azure_table_name
       raw_azure_dataset          = var.raw_azure_dataset

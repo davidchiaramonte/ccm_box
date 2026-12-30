@@ -30,10 +30,22 @@ BOOTSTRAP_APIS = ["cloudresourcemanager.googleapis.com", "serviceusage.googleapi
 # Keep in sync with google_project_service.required_apis in terraform/main.tf.
 TERRAFORM_APIS = ["bigquery.googleapis.com", "dataform.googleapis.com", "iam.googleapis.com",
                   "secretmanager.googleapis.com"]
+# With create_recommender_export = true (google_project_service.rec_export_apis in terraform/recommender_export.tf).
+# On before the plan, because the deploy skill enrolls the data source first.
+REC_EXPORT_APIS = ["bigquerydatatransfer.googleapis.com"]
 
 
-def required_apis(_values):
-  return BOOTSTRAP_APIS + TERRAFORM_APIS
+def required_apis(values):
+  """{project: [APIs]} for the deployment project and, when it's another project, the Recommender export's."""
+  project = values.get("project_id")
+  out = {project: BOOTSTRAP_APIS + TERRAFORM_APIS}
+  if values.get("create_recommender_export"):
+    export_project = values.get("recommender_export_project_id") or project
+    if export_project == project:
+      out[project] = out[project] + REC_EXPORT_APIS
+    else:
+      out[export_project] = BOOTSTRAP_APIS + ["bigquery.googleapis.com", "iam.googleapis.com"] + REC_EXPORT_APIS
+  return out
 
 
 def enable(gcp, project, apis):
@@ -75,12 +87,18 @@ def main():
   project = args.project or values.get("project_id")
   if not project or g.looks_like_placeholder(project):
     sys.exit("Set --project or project_id in the tfvars.")
+  values = dict(values, project_id=project)
   gcp = g.Gcp(args.account)
-  wanted = required_apis(values)
+  codes = [check_or_enable(gcp, target, wanted, args) for target, wanted in required_apis(values).items()]
+  return 1 if 1 in codes else max(codes)
+
+
+def check_or_enable(gcp, project, wanted, args):
   try:
     enabled = gcp.enabled_services(project)
   except g.ApiError as e:
-    sys.exit("Could not list enabled APIs: " + g.describe_error(e))
+    print(f"Could not list enabled APIs in {project}: " + g.describe_error(e))
+    return 1
   missing = [a for a in wanted if a not in enabled]
   print(f"Project {project}: {len(wanted) - len(missing)} of {len(wanted)} required APIs are on.")
   if not missing:

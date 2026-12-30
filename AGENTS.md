@@ -5,7 +5,7 @@ This file is for AI coding agents (Claude Code, Antigravity, Codex, Cursor, Gemi
 ## What this repository is
 
 - **The pipeline.** A Dataform (SQLX) pipeline that turns the Cloud Billing export in BigQuery into reporting tables in the dataset `ccm_toolkit[_<instance_id>]`: daily summary, net cost per project, labels, and optional recommendations.
-- **The Terraform** (`terraform/`). It provisions the dataset, the Dataform repository with its release and workflow configs (schedules), the pipeline service account and the Git deploy key.
+- **The Terraform** (`terraform/`). It provisions the dataset, the Dataform repository with its release and workflow configs (schedules), the pipeline service account and the Git deploy key. Optionally (`create_recommender_export`) it also creates the organization's Recommender export, when there's none to reuse.
 - **A separate add-on.** The anomaly alerting toolkit lives in a separate repository and is deployed after this one, in the same project.
 
 ## Skills

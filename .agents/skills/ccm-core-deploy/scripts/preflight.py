@@ -93,6 +93,14 @@ def settings_from(args, report):
       "recommendations_project_id": values.get("recommendations_project_id", ""),
       "recommendations_dataset_name": values.get("recommendations_dataset_name", ""),
       "recommendations_table_name": values.get("recommendations_table_name", "recommendations_export"),
+      "create_recommender_export": values.get("create_recommender_export", False),
+      "organization_id": str(values.get("organization_id", "") or ""),
+      "recommender_export_project_id": values.get("recommender_export_project_id", ""),
+      "recommender_export_dataset": values.get("recommender_export_dataset", "recommender_export"),
+      "recommender_export_location": values.get("recommender_export_location", ""),
+      "manage_org_iam": values.get("manage_org_iam", False),
+      "recommender_export_negotiated_prices": values.get("recommender_export_negotiated_prices", False),
+      "recommender_export_billing_account_id": values.get("recommender_export_billing_account_id", ""),
       "enable_dataform_repo": values.get("enable_dataform_repo", True),
       "dataform_git_remote_url": values.get("dataform_git_remote_url", ""),
       "dataform_git_default_branch": values.get("dataform_git_default_branch", "main"),
@@ -458,9 +466,14 @@ def check_export(report, gcp, s):
 
 def check_recommendations(report, gcp, s):
   area = "Recommender export"
-  rp = s["recommendations_project_id"] or s["raw_billing_project_id"]
-  rd = s["recommendations_dataset_name"] or s["raw_billing_dataset_name"]
+  creating = bool(s["create_recommender_export"])
+  export_project = s["recommender_export_project_id"] or s["project_id"]
+  # Same fallbacks as terraform/main.tf: blank recommendations_* = the export created here, else the billing dataset.
+  rp = s["recommendations_project_id"] or (export_project if creating else s["raw_billing_project_id"])
+  rd = s["recommendations_dataset_name"] or (s["recommender_export_dataset"] if creating else s["raw_billing_dataset_name"])
   rt = s["recommendations_table_name"]
+  if creating:
+    check_new_export(report, gcp, s, export_project)
   if not (rp and rd and rt) or any(g.looks_like_placeholder(v) for v in (rp, rd)):
     report.add(area, "table", g.SKIP, "billing export not set")
     return
@@ -471,12 +484,85 @@ def check_recommendations(report, gcp, s):
                                                                else "; enable_recommendations is false, so it isn't used"))
     report.fact("recommender_export", f"{rp}.{rd}.{rt}")
   except g.ApiError as e:
-    if e.status == 404:
+    if e.status == 404 and creating:
+      report.add(area, f"{rp}.{rd}.{rt}", g.FAIL if s["enable_recommendations"] else g.INFO,
+                 "not there yet" + ("" if s["enable_recommendations"] else
+                                    ": expected until the new export's first data, about 2 days after the transfer is created"),
+                 "Keep enable_recommendations = false until it has data; the verify skill says when to switch it on.")
+    elif e.status == 404:
       report.add(area, f"{rp}.{rd}.{rt}", g.FAIL if s["enable_recommendations"] else g.INFO,
                  "not found" + ("" if s["enable_recommendations"] else " (fine: enable_recommendations is false)"),
-                 "Set up the Recommender BigQuery export (Data Transfer Service), or keep enable_recommendations = false.")
+                 "Run scripts/check_exports.py to find the organization's export (then set recommendations_project_id / "
+                 "recommendations_dataset_name), or create one (create_recommender_export = true), or keep "
+                 "enable_recommendations = false.")
     else:
       report.add(area, f"{rp}.{rd}.{rt}", g.WARN, g.describe_error(e))
+
+
+def check_new_export(report, gcp, s, export_project):
+  """Checks for create_recommender_export = true (terraform/recommender_export.tf)."""
+  area = "New Recommender export"
+  org = s["organization_id"]
+  inst = s["instance_id"] or ""
+  sa = f"gsvc-ccm-rec-exp{'-' + inst.replace('_', '-') if inst else ''}@{export_project}.iam.gserviceaccount.com"
+  report.fact("recommender_export_service_account", sa)
+  report.add(area, "discovery", g.INFO, "create only when scripts/check_exports.py found no export to reuse "
+             "(a second export duplicates the data, or overwrites it in the same dataset)")
+  if not org.isdigit():
+    report.add(area, "organization_id", g.FAIL, f"{org!r} isn't a numeric organization ID",
+               "Set organization_id (scripts/check_exports.py prints it).")
+  else:
+    report.add(area, "organization_id", g.PASS, org)
+  loc = s["recommender_export_location"] or s["location"]
+  if not g.same_location(loc, s["location"]):
+    report.add(area, "location", g.FAIL, f"recommender_export_location {loc} differs from location {s['location']}",
+               "Leave recommender_export_location blank: it must equal location.")
+  ds = s["recommender_export_dataset"]
+  try:
+    d = gcp.dataset(export_project, ds)
+    report.add(area, f"dataset {export_project}.{ds}", g.WARN, f"already exists (location {d.get('location')})",
+               "Terraform only writes to a dataset it creates. Fine if this deployment's Terraform created it (it's "
+               "in the state); otherwise pick another name, or use the export already there.")
+  except g.ApiError as e:
+    report.add(area, f"dataset {export_project}.{ds}", g.PASS if e.status == 404 else g.WARN,
+               "doesn't exist yet (Terraform creates it)" if e.status == 404 else g.describe_error(e))
+  needed = ["iam.serviceAccounts.create", "iam.serviceAccounts.actAs", "bigquery.transfers.update",
+            "bigquery.datasets.create", "resourcemanager.projects.setIamPolicy"]
+  try:
+    missing = sorted(set(needed) - gcp.granted_permissions(export_project, needed))
+    report.add(area, f"deployer permissions on {export_project}", g.PASS if not missing else g.FAIL,
+               "all present" if not missing else "missing: " + ", ".join(missing),
+               "Owner has them all; otherwise BigQuery Admin, Service Account Admin, Service Account User and "
+               "Project IAM Admin on the export project.")
+  except g.ApiError as e:
+    report.add(area, f"deployer permissions on {export_project}", g.WARN, "could not test: " + g.describe_error(e))
+  if org.isdigit():
+    try:
+      can = "resourcemanager.organizations.setIamPolicy" in gcp.org_permissions(
+          org, ["resourcemanager.organizations.setIamPolicy"])
+    except g.ApiError:
+      can = False
+    if s["manage_org_iam"] and not can:
+      report.add(area, "organization grant", g.FAIL,
+                 f"manage_org_iam = true, but this account can't change IAM on organization {org}",
+                 "Set manage_org_iam = false: an organization admin runs the commands in the "
+                 "recommender_export_admin_commands output.")
+    elif s["manage_org_iam"]:
+      report.add(area, "organization grant", g.INFO,
+                 f"Terraform grants roles/recommender.exporter on organization {org} to {sa}: an organization-level "
+                 "IAM change that needs the user's explicit yes")
+    else:
+      report.add(area, "organization grant", g.INFO,
+                 f"manage_org_iam = false: an organization admin grants roles/recommender.exporter to {sa} after the "
+                 "apply (the recommender_export_admin_commands output). The export's runs fail until then, and the next "
+                 "daily run after the grant succeeds")
+  if s["recommender_export_negotiated_prices"]:
+    acct = s["recommender_export_billing_account_id"]
+    report.add(area, "negotiated prices", g.INFO if acct else g.FAIL,
+               f"the service account also gets billing.resourceCosts.get (a custom organization role) and "
+               f"roles/billing.viewer on billing account {acct or '(not set)'}"
+               + (" from Terraform" if s["manage_org_iam"] else " from an admin (recommender_export_admin_commands)"),
+               "" if acct else "Set recommender_export_billing_account_id.")
 
 
 def check_git(report, s):

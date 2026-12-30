@@ -105,3 +105,16 @@ Organization-specific label keys were removed. Google's GKE cost-allocation keys
 **Why.** In many organizations, the billing export project is locked down, and the deployer can't change its IAM. Terraform can't add a binding without permission to set the policy, even if the binding already exists.
 - **`false`:** Terraform skips the cross-project grant, and an administrator makes it.
 - **`true` (default):** keeps the old behavior.
+
+## Exports: discover first; create only the Recommender export, and only when there's none
+
+**Why discover.** Deployments assumed the exports existed where someone said they were. `check_exports.py` looks (organization-wide through Cloud Asset Inventory when allowed) and counts an export as live only if it was updated in the last 2 days, so a stale leftover is never picked.
+
+**Billing export: guided, not automated.** There's no API or Terraform resource to turn it on, so the deploy skill stops with console steps. A first-time export backfills only the previous month (into a multi-region dataset), so a new deployment starts with about 2 months of history: deploy anyway, and keep daily anomaly alerts off until about 90 days.
+
+**Recommender export: optional Terraform (`create_recommender_export`, off by default).**
+- **Never a duplicate.** Two transfers into one dataset overwrite each other, and two exports duplicate the data, so discovery runs first and Terraform only writes to a dataset it creates.
+- **Its own service account.** The transfer keeps running when people leave, and its one organization-level role (Recommender Exporter) is easy to audit. The role is granted by Terraform only with `manage_org_iam = true`; usually an organization admin runs the printed command. The transfer is created either way: its runs fail until the grant, then recover.
+- **Two phases.** The first data arrives about 2 days after creation, with no history, so `enable_recommendations` stays off until `recommendations_export` has data (the verify skill says when).
+- **Least privilege.** BigQuery Job User on the project and Data Editor on the export dataset are enough for the transfer (tested), rather than the BigQuery Admin the product docs suggest. Negotiated prices need `billing.resourceCosts.get`, which only broad roles contain, so it's a one-permission custom role, and only when asked for.
+- **Enrollment by API call.** The provider version this repository allows doesn't have the enrollment resource (8.2+), so the deploy skill makes the one-time, repeat-safe call. Terraform can create the transfer without it; enrollment shows the data source in the console.

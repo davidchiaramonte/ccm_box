@@ -4,7 +4,7 @@ Generated from `terraform/variables.tf` by `tools/gen_variable_reference.py`. Do
 
 Defaults are the Terraform defaults; an environment `.tfvars` file may override them. A variable marked **required** has no default and must be set in the `.tfvars` file.
 
-**32 variables.** Required: `project_id`, `environment`, `instance_id`, `raw_billing_project_id`, `raw_billing_dataset_name`, `raw_billing_table_name`.
+**40 variables.** Required: `project_id`, `environment`, `instance_id`, `raw_billing_project_id`, `raw_billing_dataset_name`, `raw_billing_table_name`.
 
 ## DATAFORM CORE VARIABLES WITH DEFAULTS
 
@@ -28,14 +28,27 @@ Defaults are the Terraform defaults; an environment `.tfvars` file may override 
 | `raw_billing_table_name` | `string` | **required** | The external BigQuery table name containing raw billing exports (used for compilation overrides) | validated |
 | `manage_external_iam` | `bool` | `true` | Grant the pipeline service account BigQuery Data Viewer on raw_billing_project_id (a project outside project_id). Set to false when an administrator grants it instead (roles/bigquery.dataViewer on the billing export dataset or project), for example when the deployer can't change IAM on the billing project. |  |
 | `recommendations_table_name` | `string` | `"recommendations_export"` | The external BigQuery table name containing recommendations exports |  |
-| `recommendations_project_id` | `string` | `""` | Project hosting the Recommender BigQuery export. Leave blank to use raw_billing_project_id. The Dataform service account needs BigQuery Data Viewer on this dataset. |  |
-| `recommendations_dataset_name` | `string` | `""` | Dataset hosting the Recommender BigQuery export. Leave blank to use raw_billing_dataset_name. |  |
+| `recommendations_project_id` | `string` | `""` | Project hosting the Recommender BigQuery export. Leave blank to use raw_billing_project_id, or the export this deployment creates (create_recommender_export). The Dataform service account needs BigQuery Data Viewer on this dataset. |  |
+| `recommendations_dataset_name` | `string` | `""` | Dataset hosting the Recommender BigQuery export. Leave blank to use raw_billing_dataset_name, or recommender_export_dataset when create_recommender_export = true. |  |
 | `recommendations_owner_mapping_table` | `string` | `""` | Optional fully-qualified table (project.dataset.table) with columns project_id, owner_email, department_name used to assign recommendation owners (e.g. the anomaly alerting toolkit's project_owner_mapping). Leave blank to skip owner enrichment. |  |
 | `raw_azure_table_name` | `string` | `"azure_costs"` | The external BigQuery table name containing raw Azure billing exports |  |
 | `raw_azure_dataset` | `string` | `"azure_billing"` | The external BigQuery dataset name containing raw Azure billing exports |  |
 | `azure_advisor_table_name` | `string` | `"azure_advisor"` | The external BigQuery table name containing Azure Advisor exports |  |
-| `enable_recommendations` | `bool` | `false` | Optional: build the recommendation tables and views from the Recommender BigQuery export. Off by default; nothing else in the pipeline depends on it. Set to true only if the export is set up (see recommendations_table_name / recommendations_project_id / recommendations_dataset_name). |  |
+| `enable_recommendations` | `bool` | `false` | Optional: build the recommendation tables and views from the Recommender BigQuery export. Off by default; nothing else in the pipeline depends on it. Set to true only once the export has data (recommendations_table_name / recommendations_project_id / recommendations_dataset_name, or the export from create_recommender_export, whose first data arrives about 2 days after it's created). |  |
 | `enable_azure` | `bool` | `false` | Flag to enable or disable processing of Azure costs |  |
+
+## RECOMMENDER EXPORT (OPTIONAL)
+
+| Variable | Type | Default | Description | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| `create_recommender_export` | `bool` | `false` | Create the organization's Recommender export to BigQuery (terraform/recommender_export.tf): a dataset, a service account and a daily BigQuery Data Transfer Service transfer in recommender_export_project_id. Only when the deploy skill's check_exports.py finds no export to reuse: a second export duplicates the data. The first data arrives about 2 days after the transfer is created, with no earlier history, so keep enable_recommendations = false until then. With recommendations_project_id and recommendations_dataset_name blank, the pipeline reads this export. |  |
+| `organization_id` | `string` | `""` | Numeric ID of the organization whose recommendations and insights the export covers. Required when create_recommender_export = true (check_exports.py prints it). | validated |
+| `recommender_export_project_id` | `string` | `""` | Project for the Recommender export's dataset, transfer and service account. Blank = project_id. | validated |
+| `recommender_export_dataset` | `string` | `"recommender_export"` | Dataset the export writes to (recommendations_export, insights_export). Terraform creates it, and the apply fails if it already exists: never point a second transfer at an existing export. | validated |
+| `recommender_export_location` | `string` | `""` | BigQuery location of the export's dataset and transfer. Blank = location, which it must equal: the pipeline joins the export with its own tables. |  |
+| `manage_org_iam` | `bool` | `false` | Let Terraform grant the Recommender export's service account its organization-level roles: Recommender Exporter, and with recommender_export_negotiated_prices a one-permission custom role (billing.resourceCosts.get) plus Billing Account Viewer on recommender_export_billing_account_id. Needs a deployer who can change organization (and billing account) IAM. When false, an administrator runs the commands in the recommender_export_admin_commands output; until then the export's runs fail. |  |
+| `recommender_export_negotiated_prices` | `bool` | `false` | Report Recommender savings at your negotiated prices instead of list prices. The export's service account then also needs billing.resourceCosts.get on the projects (a custom organization role) and Billing Account Viewer on recommender_export_billing_account_id. |  |
+| `recommender_export_billing_account_id` | `string` | `""` | Billing account (XXXXXX-XXXXXX-XXXXXX) whose negotiated prices the export uses. Required when recommender_export_negotiated_prices = true. | validated |
 
 ## DATAFORM GIT REMOTE MIRROR VARS
 

@@ -24,7 +24,7 @@ Two pathways, with or without using Terraform
 ## Prerequisites
 
 1.  **GCP Project**: A GCP project where you want to transform your billing data.
-2.  **GCP Billing Export**: Access to a raw billing export table (standard or detailed) in BigQuery (can be in the same project or a different one).
+2.  **GCP Billing Export**: Access to a raw billing export table (standard or detailed) in BigQuery (can be in the same project or a different one). Not sure where it is, or whether it's still live? `python3 .agents/skills/ccm-core-deploy/scripts/check_exports.py --project <your project>` finds the billing and Recommender exports (organization-wide with Cloud Asset Viewer) and reports which are live. It's read-only.
 3.  **Git Provider**: A public or private Git repository (e.g., GitHub, GitLab) hosting your clone/fork of this `ccm-toolkit` repository.
 4.  **Permissions**: Your deployment user must have Owner or Editor access to the target GCP project to perform manual actions or to run Terraform.
 
@@ -68,6 +68,8 @@ Recommendations are **off by default** and nothing else in the pipeline depends 
 1. In `workflow_settings.yaml`, uncomment the "Optional: Recommender export" block and set `recommendations_table_name` to your Recommendations export table (set up via https://cloud.google.com/recommender/docs/bq-export/export-recommendations-to-bq). With Terraform, set `enable_recommendations = true` and `recommendations_table_name` in your `.tfvars` file instead.
 1. If the export lives somewhere other than the billing export's project/dataset, set `recommendations_project` / `recommendations_dataset` (Terraform: `recommendations_project_id` / `recommendations_dataset_name`). Blank values fall back to `raw_billing_project` / `raw_billing_dataset`. The Dataform service account needs BigQuery Data Viewer on that dataset.
 1. Optionally set `recommendations_owner_mapping_table` (Terraform: same name) to a fully-qualified table with `project_id`, `owner_email`, `department_name` columns (for example, the anomaly alerting toolkit's `project_owner_mapping`) to attribute recommendations to owners.
+
+**No Recommender export yet?** With Terraform, `create_recommender_export = true` creates one (`terraform/recommender_export.tf`): a dataset, a service account and a daily BigQuery Data Transfer Service transfer covering `organization_id`. Create one only when `check_exports.py` finds none to reuse; one per organization is enough. The service account needs Recommender Exporter on the organization: Terraform grants it with `manage_org_iam = true`, or an organization admin runs the commands in the `recommender_export_admin_commands` output. The first data arrives about 2 days later, with no earlier history, so leave `enable_recommendations = false` until `recommendations_export` has data, then switch it on. The `ccm-core-deploy` agent skill walks through all of it.
 
 When enabled, the pipeline builds:
 
@@ -140,6 +142,7 @@ This will create:
 *   The Dataform repository `ccm-dataform-repository[-<instance_id>]` connected to your Git remote, with a release config (daily compile) and a workflow config (daily run).
 *   An SSH key pair, with the private key in Secret Manager (`ccm-dataform-git-ssh-key[-<instance_id>]`).
 *   `workflow_settings.yaml` at the repository root (a local file you push in Phase 2).
+*   Optionally, with `create_recommender_export = true`, the organization's Recommender export (see "No Recommender export yet?" above).
 
 For a shared or production deployment, keep the Terraform state in a GCS bucket (see `.agents/skills/ccm-core-deploy/references/manual-steps.md`).
 

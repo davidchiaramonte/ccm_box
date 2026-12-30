@@ -124,6 +124,33 @@ Names below use `<p>` for the project, `<ds>` for the output dataset (`ccm_toolk
 | Token expired mid-apply (`oauth2: token expired`) | `GOOGLE_OAUTH_ACCESS_TOKEN` is valid for about an hour | Export a new token and rerun `terraform apply` with a new plan |
 | `Error acquiring the state lock` | Another apply is running, or a crashed one left a lock | Check no one else is applying. Then `terraform force-unlock <id>` (a change; ask first) |
 | `Error 400: Repository contains workspaces` on destroy | The repository's `FORCE` deletion policy covers compilation results and workflow invocations, not workspaces. The destroy deletes the toolkit's own workspace first, but not workspaces created by hand, or the toolkit's own when its bootstrap resource is already out of state | List the workspaces: `curl -H "Authorization: Bearer $(gcloud auth print-access-token)" https://dataform.googleapis.com/v1beta1/<repository>/workspaces`. Check each for uncommitted work (`…/workspaces/<name>:fetchFileGitStatuses`, `…:fetchGitAheadBehind?remoteBranch=<branch>`). Delete them after a yes (`curl -X DELETE …/workspaces/<name>`), then plan the destroy again and apply |
+| `Error 409: Already Exists: Dataset <p>:recommender_export` (`create_recommender_export = true`) | The dataset exists outside this state: another instance's export, or one made by hand | Don't import it. Point `recommendations_project_id` / `recommendations_dataset_name` at it if it's a live export (`check_exports.py`), or pick another `recommender_export_dataset` |
+| `Error 403` creating `google_organization_iam_member` or the custom role (`manage_org_iam = true`) | The deployer can't change organization IAM | Set `manage_org_iam = false`, plan and apply, and give the organization admin `recommender_export_admin_commands` |
+
+## Exports
+
+**No live billing export.** `check_exports.py` reports `FAIL no live standard billing export found`, or only stale ones.
+- **Cause.** The export was never turned on, was turned off, now writes to another dataset, or lives in a project the search didn't cover.
+- **Fix.** Ask the user where it should be and rerun with `--projects <billing project>`; an organization-wide search needs Cloud Asset Viewer on the organization. If there's none, a billing account admin turns it on in the console (`ccm-core-deploy`, `references/manual-steps.md`). There's no API for it.
+
+**A new export has only a few weeks of data.** A first-time export backfills the previous month into a multi-region dataset (US or EU), and nothing into a regional one. History can't be backfilled further. Set `default_start_date` to the earliest usage date the preflight reports, and keep daily anomaly alerts off until about 90 days (the verify skill reports the date).
+
+**Recommender export runs fail with `User does not have required permission 'recommender.resources.export'`.**
+- **Cause.** The identity the transfer runs as lacks Recommender Exporter on the organization. For an export this repository created, the organization grant (`manage_org_iam = false`) hasn't been made yet, or was removed. A new grant takes a minute or two to apply.
+- **Confirm.** `scripts/recommender_export.py status` (deploy skill) prints the run's messages.
+- **Fix.** The organization admin runs `recommender_export_admin_commands` (`terraform output`). The next daily run then succeeds. To recover a failed day, re-run it (a change; ask first): `scripts/recommender_export.py run --date <YYYY-MM-DD> --execute`; that's what the message's "triggering a backfill for this date" means.
+
+**A run stays `PENDING` for a day: "Transfer deferred due to source data not being available".** Normal. Each run exports one date, and the service waits until that date's data is ready, about 2 days after it. A run for today is rescheduled to about a day later.
+
+**Two transfers write to one dataset.** `check_exports.py` warns: they overwrite each other's tables. Keep one; delete the other in BigQuery → Data transfers (a change; ask first, and check who owns it).
+
+**Only `insights_export`, no `recommendations_export`.** The export runs, but the organization had no recommendations at its last run (common in new or small organizations: some recommenders need weeks of usage). Keep `enable_recommendations = false`; the verify skill shows when `recommendations_export` appears.
+
+**`enable_recommendations = true` but `recommendations_export` is missing.** The recommendation steps fail. Set it to `false` until the export has data, then apply and push `workflow_settings.yaml`.
+
+**Enrollment fails** (`recommender_export.py enroll`). With `SERVICE_DISABLED`, turn on `bigquerydatatransfer.googleapis.com` first (`enable_apis.py`). With `403`, the deployer needs to manage transfers in the export project (BigQuery Admin or Owner). Enrollment only shows the data source in the console; Terraform can create the transfer without it.
+
+**Organization-wide search unavailable.** `check_exports.py` says Cloud Asset Viewer is missing, or the Cloud Asset API is off. It then searches only the named projects. Ask for `roles/cloudasset.viewer` on the organization, turn on `cloudasset.googleapis.com` in the deployment project (a change; ask), or pass `--projects`.
 
 ## Post-pipeline hook
 
