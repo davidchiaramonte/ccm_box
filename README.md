@@ -95,6 +95,8 @@ By default, Terraform schedules a daily Git compile at 02:45 (`dataform_release_
 ### Examples
 [SQL Queries/Example - Metadata Enrichment](SQL%20Queries/Example%20-%20Metadata%20Enrichment/README.md) is a plain BigQuery SQL example for enriching CCM data with FinOps planning metadata: ownership hierarchy, unit normalization, unit prices, and versioned forecasts. Read the caveats in its README before relying on results.
 
+[SQL Queries/Example - Cost Optimization Views](SQL%20Queries/Example%20-%20Cost%20Optimization%20Views/README.md) is a BigQuery-only set of views that turns the billing exports and the Recommender export into cost optimization findings (networking, Compute Engine, commitments, Bigtable, GKE, Cloud Storage, Cloud Logging, Pub/Sub, Spanner and Dataflow), plus an hourly network spike drill-down and one audit query per tab of a results workbook. Nothing to deploy; read its README for the inputs, the cost notes and what to confirm.
+
 
 ## Implementation (with Terraform)
 

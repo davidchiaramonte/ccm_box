@@ -46,3 +46,30 @@
 ## After this deploy
 
 Deploy the anomaly alerting toolkit (`ccm_box_alerting`) in the **same project**. It has its own Box profile with Slack, utilization and IAM details.
+
+## Cost optimization SQL pack values
+
+For `SQL Queries/Example - Cost Optimization Views/` (BigQuery only, no deploy). Agreed 2026-12-30 as the short-term path while the toolkits are being stood up. Box runs it and returns the results workbook. Values from Box (2026-12-30); confirm before running.
+
+| Placeholder | Box value | Notes |
+| :--- | :--- | :--- |
+| `{{PROJECT_ID}}` | Ask | The Box project that holds the pack's dataset. The runner needs BigQuery Job User there and the right to create a dataset |
+| `{{DATASET}}` | `cost_optimization` | |
+| `{{LOCATION}}` | `US` | Every input below is in `US` |
+| `{{TIME_ZONE}}` | `America/Los_Angeles` | Same as the CCM pipeline |
+| `{{STANDARD_EXPORT}}` | `box-prod-pcloud-dwh-global.gcp_billing.gcp_billing_export_v1_00CAC5_15E646_D9FCCE` | |
+| `{{DETAILED_EXPORT}}` | `box-prod-pcloud-dwh-global.gcp_billing.gcp_billing_export_resource_v1_00CAC5_15E646_D9FCCE` | |
+| `{{RECOMMENDER_DATASET}}` | `box-prod-pcloud-dwh-global.gcp_billing` | Transfer `recommender-bq-datatransfer` is disabled (last refresh 2026-08-30): Recommender rows read `STALE` until it's re-enabled (tracker B2) |
+| `{{ENV_LABEL_KEY}}` | Ask | Project label key for the environment, if Box has one. Without a matching label, `environment` falls back to `service_class` |
+| `{{PROJECTS_TABLE}}` | `box-prod-dp-corteza.gcp.gcp_projects_all` | Owner path: `project_id` → `service_integration_name` |
+| `{{SERVICE_CATALOG_TABLE}}` | `box-prod-dp-corteza.mapping.service_cat_v` | `integration_name` → `service_budget_owner` |
+| `{{SBO_FINOPS_TABLE}}` | `box-prod-dp-corteza.mapping.sbo_finops_mapping` | `sbo_name` → `finops_member` (names, not emails) |
+| `{{BIGTABLE_METRICS_TABLE}}` | `box-prod-dp-corteza.gcp.gcp_bigtable_t` | Confirm whether `cpu_load_hottest_node_high_granularity` is a daily mean or max (BT4) |
+| `{{GKE_RECO_DAILY_TABLE}}` | `box-prod-dp-corteza.recommendations.gcp_gke_autoscaler_recommendations_daily` | Per-replica VPA recommendations (Prefect flow, ~13:45 UTC). No savings until current requests are available (G7) |
+| `{{LOG_DATASET}}` | None yet | Box's logging team owns this. Leave file 05's section B commented |
+
+**Run notes for Box:**
+
+- Materialize the per-resource cost first (file 02, optional block, steps a and b). Box's detailed export is large, and the combined view reads it many times.
+- The thresholds are generic defaults (in each view's `settings` CTE). Raise the networking ones for Box's scale (N10).
+- Fill the results workbook with file 15 and share it back.

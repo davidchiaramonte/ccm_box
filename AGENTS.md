@@ -41,7 +41,7 @@ The skills are in `.agents/skills/<name>/SKILL.md`. If your tool doesn't load sk
 | `definitions/` | Dataform SQLX: `init/` (run lock), `sources/`, `output/` (steps 01-99) |
 | `workflow_settings.yaml` | Dataform settings, written by Terraform from the tfvars; must be pushed to the Git branch Dataform compiles |
 | `terraform/` | `main.tf` (dataset, Dataform, secret, schedules), `iam.tf`, `variables.tf`, `environments/*.tfvars[.template]`, `modules/gcp_dataform_oss/` |
-| `SQL Queries/` | Companion SQL and examples (Cost Nowcast, Metadata Enrichment); not part of the pipeline |
+| `SQL Queries/` | Companion SQL and examples (Cost Nowcast, Metadata Enrichment, Cost Optimization Views); not part of the pipeline |
 | `Design Docs/` | Original pipeline and schema design |
 | `tools/` | `gen_variable_reference.py` (regenerates the deploy skill's variable reference) and `agent_gcp.py` (helpers for the skills' scripts) |
 | `CHANGELOG.md` | Changes per release, with upgrade notes |
